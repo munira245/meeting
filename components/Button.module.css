@@ -1,0 +1,37 @@
+.button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.primary:hover {
+  background: #232c72;
+}
+
+.plain {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+.danger {
+  border-color: currentColor;
+  background: var(--surface);
+  color: var(--danger);
+}
+
+.plain:hover,
+.danger:hover {
+  background: var(--page);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

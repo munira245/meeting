@@ -1,0 +1,32 @@
+.field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.label {
+  font-weight: 500;
+}
+
+.control {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #8088a8;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+textarea.control {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.control[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.9rem;
+}

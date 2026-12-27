@@ -1,0 +1,54 @@
+.form {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.title {
+  font-size: 1.25rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+}
+
+.timeRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.timeRow > :first-child {
+  flex: 1;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 360px) {
+  .timeRow {
+    gap: 8px;
+  }
+
+  .timeRow select {
+    padding-inline: 6px 2px;
+  }
+}

@@ -1,0 +1,48 @@
+:root {
+  --ink: #1b2140;
+  --muted: #565d7c;
+  --line: #d3d8e8;
+  --page: #f0f2f9;
+  --surface: #ffffff;
+  --accent: #2f3a8f;
+  --accent-soft: #e3e7fb;
+  --mark: #ffd24a;
+  --danger: #a8203a;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

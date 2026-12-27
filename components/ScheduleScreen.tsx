@@ -1,0 +1,191 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { Localized, TextKey } from "@/lib/i18n";
+import {
+  firstFreeSlot, formatHour, localize, parseSlot, slotId, venues,
+  type DayId, type Meeting, type MeetingInput, type Meetings, type SlotId, type VenueId,
+} from "@/lib/schedule";
+import { useMeetings, type RequestResult } from "@/lib/useMeetings";
+import { useReminders } from "@/lib/useReminders";
+import { useLanguage } from "./LanguageProvider";
+import { PageHeader } from "./PageHeader";
+import { ReminderAlerts } from "./ReminderAlerts";
+import { RequestForm, type Draft } from "./RequestForm";
+import { StatusMessage } from "./StatusMessage";
+import { Timetable } from "./Timetable";
+import styles from "./ScheduleScreen.module.css";
+
+type Notice = { message: TextKey; undo?: MeetingInput; remind?: boolean };
+
+const problems = {
+  taken: "slotTaken",
+  missing: "meetingGone",
+  failed: "saveFailed",
+} satisfies Record<Exclude<RequestResult, "ok">, TextKey>;
+
+const emptyDraft = (slot: SlotId): Draft => ({ slot, name: "", department: "", request: "", remind: false });
+
+export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings }) {
+  const { lang, t } = useLanguage();
+  const { meetings, busy, add, update, remove } = useMeetings(initialMeetings);
+  const reminders = useReminders(meetings, ({ slot, meeting }) => ({
+    title: t("reminderTitle"),
+    body: `${formatHour(parseSlot(slot).hour, lang)} · ${localize(meeting.request, lang)}`,
+  }));
+  // null means "nothing picked yet": the form then offers the first free time.
+  const [picked, setPicked] = useState<Draft | null>(null);
+  const [editing, setEditing] = useState<Meeting | null>(null);
+  const [venue, setVenue] = useState<VenueId>(venues[0].id);
+  const [day, setDay] = useState<DayId | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [formVersion, setFormVersion] = useState(0);
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  const draft = picked ?? emptyDraft(firstFreeSlot(meetings, venue));
+  const activeDay = day ?? parseSlot(draft.slot).day;
+
+  function changeDraft(next: Draft) {
+    if (next.slot !== draft.slot) {
+      const slot = parseSlot(next.slot);
+      setVenue(slot.venue);
+      setDay(slot.day);
+    }
+    setPicked(next);
+    setNotice(null);
+  }
+
+  function changeVenue(next: VenueId) {
+    setVenue(next);
+    setNotice(null);
+    // A new booking follows the venue on screen; an edited meeting stays where it is.
+    if (!editing && picked) {
+      const { day, hour } = parseSlot(picked.slot);
+      const same = slotId(next, day, hour);
+      setPicked({ ...picked, slot: meetings[same] ? firstFreeSlot(meetings, next) : same });
+    }
+  }
+
+  function selectSlot(slot: SlotId) {
+    const meeting = meetings[slot];
+    if (meeting) {
+      changeDraft({
+        slot,
+        name: localize(meeting.name, lang),
+        department: localize(meeting.department, lang),
+        request: localize(meeting.request, lang),
+        remind: false,
+      });
+      setEditing(meeting);
+    } else {
+      // Keep what was typed, unless it belongs to an existing meeting.
+      changeDraft(editing ? emptyDraft(slot) : { ...draft, slot });
+      setEditing(null);
+    }
+    nameRef.current?.focus();
+  }
+
+  function resetForm(message?: Notice) {
+    setDay(activeDay);
+    setPicked(null);
+    setEditing(null);
+    setFormVersion((v) => v + 1);
+    setNotice(message ?? null);
+  }
+
+  // The typed text stays in the form, so the person can choose another time.
+  function showProblem(result: Exclude<RequestResult, "ok">) {
+    if (result === "missing") setEditing(null);
+    setNotice({ message: problems[result] });
+  }
+
+  // A saved meeting changes at once; a new one gets its reminder when it is booked.
+  const remind = editing ? reminders.has(editing.id) : draft.remind;
+
+  function toggleRemind() {
+    if (!editing) changeDraft({ ...draft, remind: !remind });
+    else if (remind) reminders.clear(editing.id);
+    else {
+      const slot = slotOf(editing.id);
+      if (slot) reminders.set(editing.id, slot);
+    }
+    if (!remind) void reminders.askPermission();
+  }
+
+  const slotOf = (id: string) =>
+    (Object.keys(meetings) as SlotId[]).find((s) => meetings[s]?.id === id);
+
+  async function save() {
+    // Text that was not changed keeps both of its translations.
+    const merge = (value: string, old?: string | Localized) =>
+      old && localize(old, lang) === value ? old : value.trim();
+    const input: MeetingInput = {
+      slot: draft.slot,
+      name: merge(draft.name, editing?.name),
+      department: merge(draft.department, editing?.department),
+      request: merge(draft.request, editing?.request),
+    };
+    const answer = await (editing ? update(editing.id, input) : add(input));
+    if (answer.result !== "ok") return showProblem(answer.result);
+    const saved = answer.meetings?.[input.slot];
+    if (saved && remind) reminders.set(saved.id, input.slot);
+    resetForm({ message: editing ? "savedDone" : "bookedDone" });
+  }
+
+  async function removeEditing() {
+    if (!editing) return;
+    const slot = slotOf(editing.id);
+    const { name, department, request } = editing;
+    const { result } = await remove(editing.id);
+    if (result !== "ok") return showProblem(result);
+    reminders.clear(editing.id);
+    resetForm({ message: "removedDone", undo: slot && { slot, name, department, request }, remind });
+  }
+
+  async function undo() {
+    if (!notice?.undo) return;
+    const { result, meetings: latest } = await add(notice.undo);
+    if (result === "ok") {
+      const restored = latest?.[notice.undo.slot];
+      if (restored && notice.remind) reminders.set(restored.id, notice.undo.slot);
+      setNotice(null);
+    } else setNotice({ message: result === "taken" ? "undoTaken" : "saveFailed" });
+  }
+
+  return (
+    <main className={styles.screen}>
+      <ReminderAlerts due={reminders.due} onDismiss={reminders.dismiss} />
+      <PageHeader />
+      <div className={styles.content}>
+        <Timetable
+          meetings={meetings}
+          selected={draft.slot}
+          venue={venue}
+          activeDay={activeDay}
+          onVenueChange={changeVenue}
+          onDayChange={setDay}
+          hasReminder={reminders.has}
+          onSelect={selectSlot}
+        />
+        <aside className={styles.side}>
+          <StatusMessage message={notice?.message ?? null} busy={busy} onUndo={notice?.undo && undo} />
+          <RequestForm
+            key={formVersion}
+            draft={draft}
+            editing={editing}
+            meetings={meetings}
+            busy={busy}
+            remind={remind}
+            canNotify={reminders.canNotify}
+            nameRef={nameRef}
+            onChange={changeDraft}
+            onRemind={toggleRemind}
+            onSave={save}
+            onRemove={removeEditing}
+            onCancel={() => resetForm()}
+          />
+        </aside>
+      </div>
+    </main>
+  );
+}

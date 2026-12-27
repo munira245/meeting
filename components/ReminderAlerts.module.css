@@ -1,0 +1,29 @@
+.list:empty {
+  display: none;
+}
+
+.list {
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  background: var(--mark);
+}
+
+.text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

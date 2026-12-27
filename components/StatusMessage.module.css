@@ -1,0 +1,26 @@
+.message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  margin-bottom: 12px;
+  padding: 4px 16px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.undo {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--mark);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.undo:focus-visible {
+  outline-color: var(--mark);
+}
