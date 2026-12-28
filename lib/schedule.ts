@@ -3,8 +3,8 @@ import type { Lang, Localized } from "./i18n";
 import { toArabicDigits } from "./numbers";
 
 export const venues = [
-  { id: "gold", label: { en: "Gold", ar: "الذهبية" } },
   { id: "diamond", label: { en: "Diamond", ar: "الماسية" } },
+  { id: "gold", label: { en: "Gold", ar: "الذهبية" } },
   { id: "silver", label: { en: "Silver", ar: "الفضية" } },
 ] as const;
 
