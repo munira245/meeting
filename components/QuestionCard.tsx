@@ -16,26 +16,23 @@ import styles from "./QuestionCard.module.css";
 
 type Props = {
   question: Question;
-  busy: boolean;
-  /** Answers true when the change was saved. */
-  onChange: (change: QuestionChange) => Promise<boolean>;
+  onChange: (change: QuestionChange) => void;
 };
 
-export function QuestionCard({ question, busy, onChange }: Props) {
+export function QuestionCard({ question, onChange }: Props) {
   const { lang, t } = useLanguage();
   const [transferring, setTransferring] = useState(false);
   const [message, setMessage] = useState<TextKey | null>(null);
   const { from, to, movedFrom, status, responses } = question;
   const titleId = `question-${question.id}`;
 
-  async function save(change: QuestionChange, saved: TextKey | null) {
-    const ok = await onChange(change);
-    setMessage(ok ? saved : "saveFailed");
-    if (ok && change.action !== "respond") setTransferring(false);
-    return ok;
+  function save(change: QuestionChange, saved: TextKey | null) {
+    onChange(change);
+    setMessage(saved);
+    if (change.action !== "respond") setTransferring(false);
   }
 
-  const setStatus = (next: Question["status"]) => void save({ action: "status", status: next }, null);
+  const setStatus = (next: Question["status"]) => save({ action: "status", status: next }, null);
 
   return (
     <article className={styles.card} aria-labelledby={titleId}>
@@ -62,22 +59,22 @@ export function QuestionCard({ question, busy, onChange }: Props) {
 
       <ResponseList responses={responses} />
       {status !== "done" && (
-        <ResponseForm busy={busy} onSend={(text) => save({ action: "respond", text }, "responseSent")} />
+        <ResponseForm onSend={(text) => save({ action: "respond", text }, "responseSent")} />
       )}
 
       <div className={styles.actions}>
         {status === "done" ? (
-          <Button variant="plain" disabled={busy} onClick={() => setStatus("open")}>
+          <Button variant="plain" onClick={() => setStatus("open")}>
             {t("reopen")}
           </Button>
         ) : (
           <>
-            <Button variant="plain" disabled={busy} onClick={() => setStatus("done")}>
+            <Button variant="plain" onClick={() => setStatus("done")}>
               {t("done")}
             </Button>
             <Button
               variant="plain"
-              disabled={busy}
+             
               onClick={() => setStatus(status === "meeting" ? "open" : "meeting")}
             >
               {t(status === "meeting" ? "meetingNotRequired" : "meetingRequired")}
@@ -85,7 +82,7 @@ export function QuestionCard({ question, busy, onChange }: Props) {
             <Button
               variant="plain"
               aria-expanded={transferring}
-              disabled={busy}
+             
               onClick={() => setTransferring(!transferring)}
             >
               {t("transfer")}
@@ -101,11 +98,10 @@ export function QuestionCard({ question, busy, onChange }: Props) {
       {transferring && status !== "done" && (
         <TransferForm
           current={to}
-          busy={busy}
-          onTransfer={(next) => void save({ action: "transfer", to: next }, "transferred")}
+          onTransfer={(next) => save({ action: "transfer", to: next }, "transferred")}
         />
       )}
-      <StatusMessage message={message} busy={busy} />
+      <StatusMessage message={message} />
     </article>
   );
 }

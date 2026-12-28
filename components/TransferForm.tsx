@@ -7,9 +7,9 @@ import { DepartmentField } from "./DepartmentField";
 import { useLanguage } from "./LanguageProvider";
 import styles from "./InlineForm.module.css";
 
-type Props = { current: Question["to"]; busy: boolean; onTransfer: (to: string) => void };
+type Props = { current: Question["to"]; onTransfer: (to: string) => void };
 
-export function TransferForm({ current, busy, onTransfer }: Props) {
+export function TransferForm({ current, onTransfer }: Props) {
   const { t } = useLanguage();
   const [to, setTo] = useState("");
   const [checked, setChecked] = useState(false);
@@ -18,7 +18,6 @@ export function TransferForm({ current, busy, onTransfer }: Props) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
     setChecked(Boolean(problem));
     if (problem) ref.current?.focus();
     else onTransfer(to);
@@ -35,7 +34,7 @@ export function TransferForm({ current, busy, onTransfer }: Props) {
         onChange={setTo}
       />
       <div>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit">
           {t("confirmTransfer")}
         </Button>
       </div>

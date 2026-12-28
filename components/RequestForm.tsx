@@ -22,7 +22,6 @@ type Props = {
   now: number;
   /** The dates people can choose. */
   dates: string[];
-  busy: boolean;
   remind: boolean;
   canNotify: boolean;
   nameRef: RefObject<HTMLInputElement | null>;
@@ -34,7 +33,7 @@ type Props = {
 };
 
 export function RequestForm({
-  draft, editing, meetings, now, dates, busy, remind, canNotify, nameRef, onChange, onRemind, onSave, onRemove, onCancel,
+  draft, editing, meetings, now, dates, remind, canNotify, nameRef, onChange, onRemind, onSave, onRemove, onCancel,
 }: Props) {
   const { lang, t } = useLanguage();
   const [checked, setChecked] = useState(false);
@@ -72,7 +71,6 @@ export function RequestForm({
   }
 
   function trySave(asUrgent: boolean) {
-    if (busy) return;
     const invalid = badTime || noName || noDepartment || noMeetWith || noRequest;
     setChecked(invalid);
     if (!invalid) return onSave(asUrgent);
@@ -231,21 +229,21 @@ export function RequestForm({
       <p className={styles.note}>{t("privacy")}</p>
 
       <div className={styles.actions}>
-        <Button type="submit" disabled={busy}>{t(editing ? "save" : "book")}</Button>
+        <Button type="submit">{t(editing ? "save" : "book")}</Button>
         {!editing && (
-          <Button variant="urgent" disabled={busy} onClick={() => trySave(true)}>
+          <Button variant="urgent" onClick={() => trySave(true)}>
             {t("bookUrgent")}
           </Button>
         )}
         {editing && (
           <>
-            <Button variant="plain" disabled={busy} onClick={() => trySave(!urgent)}>
+            <Button variant="plain" onClick={() => trySave(!urgent)}>
               {t(urgent ? "unmarkUrgent" : "markUrgent")}
             </Button>
             <Button variant="plain" onClick={onCancel}>
               {t("cancel")}
             </Button>
-            <Button variant="danger" disabled={busy} onClick={onRemove}>
+            <Button variant="danger" onClick={onRemove}>
               {t("remove")}
             </Button>
           </>

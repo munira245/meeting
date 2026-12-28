@@ -4,13 +4,12 @@ import { useRef, useState } from "react";
 import type { Localized, TextKey } from "@/lib/i18n";
 import {
   bookableDates, firstFreeSlot, localize, parseSlot, slotId, venues,
-  type Meeting, type MeetingInput, type Meetings, type SlotId, type VenueId,
+  type Meeting, type MeetingInput, type SlotId, type VenueId,
 } from "@/lib/schedule";
 import { today, weekStart } from "@/lib/dates";
-import { useMeetings } from "@/lib/useMeetings";
+import { useMeetings, type SaveResult } from "@/lib/useMeetings";
 import { useNow } from "@/lib/useNow";
 import { useReminders } from "@/lib/useReminders";
-import type { RequestResult } from "@/lib/useShared";
 import { useLanguage } from "./LanguageProvider";
 import { PageHeader } from "./PageHeader";
 import { ReminderWatcher } from "./ReminderWatcher";
@@ -25,16 +24,15 @@ type Notice = { message: TextKey; undo?: MeetingInput; remind?: boolean };
 const problems = {
   taken: "slotTaken",
   missing: "meetingGone",
-  failed: "saveFailed",
-} satisfies Record<Exclude<RequestResult, "ok">, TextKey>;
+} satisfies Record<Exclude<SaveResult, "ok">, TextKey>;
 
 const emptyDraft = (slot: SlotId): Draft => ({ slot, name: "", department: "", meetWith: "", request: "", remind: false });
 
-export function ScheduleScreen({ initialMeetings, initialNow }: { initialMeetings: Meetings; initialNow: number }) {
+export function ScheduleScreen({ initialNow }: { initialNow: number }) {
   const { lang } = useLanguage();
   const now = useNow(initialNow);
   const dates = bookableDates(now);
-  const { meetings, busy, add, update, remove } = useMeetings(initialMeetings);
+  const { meetings, add, update, remove } = useMeetings();
   const reminders = useReminders();
   // null means "nothing picked yet": the form then offers the first free time.
   const [picked, setPicked] = useState<Draft | null>(null);
@@ -99,7 +97,7 @@ export function ScheduleScreen({ initialMeetings, initialNow }: { initialMeeting
   }
 
   // The typed text stays in the form, so the person can choose another time.
-  function showProblem(result: Exclude<RequestResult, "ok">) {
+  function showProblem(result: Exclude<SaveResult, "ok">) {
     if (result === "missing") setEditing(null);
     setNotice({ message: problems[result] });
   }
@@ -120,7 +118,7 @@ export function ScheduleScreen({ initialMeetings, initialNow }: { initialMeeting
   const slotOf = (id: string) =>
     (Object.keys(meetings) as SlotId[]).find((s) => meetings[s]?.id === id);
 
-  async function save(urgent: boolean) {
+  function save(urgent: boolean) {
     // Text that was not changed keeps both of its translations.
     const merge = (value: string, old?: string | Localized) =>
       old && localize(old, lang) === value ? old : value.trim();
@@ -132,31 +130,29 @@ export function ScheduleScreen({ initialMeetings, initialNow }: { initialMeeting
       request: merge(draft.request, editing?.request),
       urgent,
     };
-    const answer = await (editing ? update(editing.id, input) : add(input));
+    const answer = editing ? update(editing.id, input) : add(input);
     if (answer.result !== "ok") return showProblem(answer.result);
-    const saved = answer.meetings?.[input.slot];
-    if (saved && remind) reminders.set(saved.id, input.slot);
+    if (answer.meeting && remind) reminders.set(answer.meeting.id, input.slot);
     resetForm({ message: editing ? "savedDone" : urgent ? "urgentDone" : "bookedDone" });
   }
 
-  async function removeEditing() {
+  function removeEditing() {
     if (!editing) return;
     const slot = slotOf(editing.id);
     const { name, department, meetWith, request, urgent } = editing;
-    const { result } = await remove(editing.id);
+    const { result } = remove(editing.id);
     if (result !== "ok") return showProblem(result);
     reminders.clear(editing.id);
     resetForm({ message: "removedDone", undo: slot && { slot, name, department, meetWith, request, urgent }, remind });
   }
 
-  async function undo() {
+  function undo() {
     if (!notice?.undo) return;
-    const { result, meetings: latest } = await add(notice.undo);
+    const { result, meeting } = add(notice.undo);
     if (result === "ok") {
-      const restored = latest?.[notice.undo.slot];
-      if (restored && notice.remind) reminders.set(restored.id, notice.undo.slot);
+      if (meeting && notice.remind) reminders.set(meeting.id, notice.undo.slot);
       setNotice(null);
-    } else setNotice({ message: result === "taken" ? "undoTaken" : "saveFailed" });
+    } else setNotice({ message: "undoTaken" });
   }
 
   return (
@@ -178,7 +174,7 @@ export function ScheduleScreen({ initialMeetings, initialNow }: { initialMeeting
           onSelect={selectSlot}
         />
         <aside className={styles.side}>
-          <StatusMessage message={notice?.message ?? null} busy={busy} onUndo={notice?.undo && undo} />
+          <StatusMessage message={notice?.message ?? null} onUndo={notice?.undo && undo} />
           <RequestForm
             key={formVersion}
             draft={draft}
@@ -186,7 +182,6 @@ export function ScheduleScreen({ initialMeetings, initialNow }: { initialMeeting
             meetings={meetings}
             now={now}
             dates={dates}
-            busy={busy}
             remind={remind}
             canNotify={reminders.canNotify}
             nameRef={nameRef}

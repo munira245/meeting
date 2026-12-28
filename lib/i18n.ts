@@ -93,16 +93,12 @@ export const text = {
   bookedDone: { en: "Meeting booked.", ar: "تم حجز الاجتماع." },
   savedDone: { en: "Changes saved.", ar: "تم حفظ التعديلات." },
   meetingGone: {
-    en: "Someone else removed this meeting. You can book it again.",
-    ar: "حذف شخص آخر هذا الاجتماع. يمكنك حجزه من جديد.",
-  },
-  saveFailed: {
-    en: "That did not work. Check your connection and try again.",
-    ar: "لم تنجح العملية. تحقق من الاتصال وحاول مرة أخرى.",
+    en: "This meeting was already removed. You can book it again.",
+    ar: "سبق حذف هذا الاجتماع. يمكنك حجزه من جديد.",
   },
   undoTaken: {
-    en: "Someone else has booked this time, so it can't be restored.",
-    ar: "حجز شخص آخر هذا الوقت، لذلك لا يمكن استعادة الاجتماع.",
+    en: "This time is booked now, so the meeting can't be restored.",
+    ar: "هذا الوقت محجوز الآن، لذلك لا يمكن استعادة الاجتماع.",
   },
   pages: { en: "Pages", ar: "الصفحات" },
   questionsTitle: { en: "Department questions", ar: "أسئلة الأقسام" },

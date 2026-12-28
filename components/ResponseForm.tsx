@@ -7,21 +7,23 @@ import { Field } from "./Field";
 import { useLanguage } from "./LanguageProvider";
 import styles from "./InlineForm.module.css";
 
-type Props = { busy: boolean; onSend: (text: string) => Promise<boolean> };
+type Props = { onSend: (text: string) => void };
 
-export function ResponseForm({ busy, onSend }: Props) {
+export function ResponseForm({ onSend }: Props) {
   const { t } = useLanguage();
   const [value, setValue] = useState("");
   const [checked, setChecked] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
   const missing = !value.trim();
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
     setChecked(missing);
     if (missing) ref.current?.focus();
-    else if (await onSend(value)) setValue("");
+    else {
+      onSend(value);
+      setValue("");
+    }
   }
 
   return (
@@ -39,7 +41,7 @@ export function ResponseForm({ busy, onSend }: Props) {
         )}
       </Field>
       <div>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit">
           {t("sendResponse")}
         </Button>
       </div>

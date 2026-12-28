@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { QUESTION_MAX, sameDepartment, type QuestionInput } from "@/lib/questions";
+import { QUESTION_MAX, sameDepartment } from "@/lib/questions";
 import { Button } from "./Button";
 import { DepartmentField } from "./DepartmentField";
 import { Field } from "./Field";
@@ -10,10 +10,9 @@ import styles from "./QuestionForm.module.css";
 
 const empty = { from: "", to: "", question: "" };
 
-/** `onSend` answers true when the question was saved. The text stays in the form if it was not. */
-type Props = { busy: boolean; onSend: (question: QuestionInput) => Promise<boolean> };
+type Props = { onSend: (question: typeof empty) => void };
 
-export function QuestionForm({ busy, onSend }: Props) {
+export function QuestionForm({ onSend }: Props) {
   const { t } = useLanguage();
   const [draft, setDraft] = useState(empty);
   const [checked, setChecked] = useState(false);
@@ -29,13 +28,15 @@ export function QuestionForm({ busy, onSend }: Props) {
       : null;
   const noQuestion = !draft.question.trim();
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
     const first = noFrom ? fromRef : toProblem ? toRef : noQuestion ? questionRef : null;
     setChecked(Boolean(first));
     if (first) first.current?.focus();
-    else if (await onSend(draft)) setDraft(empty);
+    else {
+      onSend(draft);
+      setDraft(empty);
+    }
   }
 
   return (
@@ -71,7 +72,7 @@ export function QuestionForm({ busy, onSend }: Props) {
       </Field>
       <p className={styles.note}>{t("privacy")}</p>
       <div>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit">
           {t("sendQuestion")}
         </Button>
       </div>
