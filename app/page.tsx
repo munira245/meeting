@@ -1,8 +1,9 @@
-import { ScheduleScreen } from "@/components/ScheduleScreen";
-import { currentTime, listMeetings } from "@/lib/db";
+import { QuestionsScreen } from "@/components/QuestionsScreen";
+import { listMeetings } from "@/lib/db";
+import { listQuestions } from "@/lib/questionsDb";
 
 export const dynamic = "force-dynamic";
 
 export default function Page() {
-  return <ScheduleScreen initialMeetings={listMeetings()} initialNow={currentTime()} />;
+  return <QuestionsScreen initialQuestions={listQuestions()} initialMeetings={listMeetings()} />;
 }

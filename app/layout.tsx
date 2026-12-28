@@ -13,7 +13,7 @@ const font = IBM_Plex_Sans_Arabic({
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
-  return { title: text.title[lang], description: text.intro[lang] };
+  return { title: text.questionsTitle[lang], description: text.questionsIntro[lang] };
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

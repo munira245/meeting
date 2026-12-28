@@ -7,8 +7,8 @@ import { useLanguage } from "./LanguageProvider";
 import styles from "./PageNav.module.css";
 
 const pages: { href: string; label: TextKey }[] = [
-  { href: "/", label: "title" },
-  { href: "/questions", label: "questionsTitle" },
+  { href: "/", label: "questionsTitle" },
+  { href: "/schedule", label: "title" },
 ];
 
 export function PageNav() {

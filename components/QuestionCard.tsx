@@ -91,7 +91,7 @@ export function QuestionCard({ question, busy, onChange }: Props) {
               {t("transfer")}
             </Button>
             {status === "meeting" && (
-              <Link href="/" className={styles.book}>
+              <Link href="/schedule" className={styles.book}>
                 {t("newMeeting")}
               </Link>
             )}
