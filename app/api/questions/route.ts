@@ -9,5 +9,5 @@ export const GET = () => questionResponse("ok");
 
 export async function POST(request: Request) {
   const input = await readQuestionInput(request);
-  return input ? questionResponse(addQuestion(input)) : invalidResponse();
+  return input ? questionResponse(await addQuestion(input)) : invalidResponse();
 }

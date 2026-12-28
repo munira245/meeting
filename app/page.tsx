@@ -4,6 +4,7 @@ import { listQuestions } from "@/lib/questionsDb";
 
 export const dynamic = "force-dynamic";
 
-export default function Page() {
-  return <QuestionsScreen initialQuestions={listQuestions()} initialMeetings={listMeetings()} />;
+export default async function Page() {
+  const [questions, meetings] = await Promise.all([listQuestions(), listMeetings()]);
+  return <QuestionsScreen initialQuestions={questions} initialMeetings={meetings} />;
 }

@@ -8,5 +8,5 @@ export const GET = () => meetingResponse("ok");
 
 export async function POST(request: Request) {
   const input = await readMeetingInput(request);
-  return input ? meetingResponse(addMeeting(input)) : invalidResponse();
+  return input ? meetingResponse(await addMeeting(input)) : invalidResponse();
 }

@@ -1,95 +1,51 @@
-// Server only: every booking lives in one shared SQLite file.
+// Server only: every booking lives in one shared database.
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { sampleQuestions } from "./questions";
 import { datedSlot, sampleMeetings, type Meeting, type MeetingInput, type Meetings, type SlotId } from "./schedule";
+import { openSql, type Sql, type Statement } from "./sql";
 
 export type SaveResult = "ok" | "taken" | "missing";
 
-const store = globalThis as typeof globalThis & { meetingsDb?: { version: number; db: DatabaseSync } };
+const store = globalThis as typeof globalThis & { meetingsSql?: Promise<Sql> };
 
-const VERSION = 5;
+export const currentTime = () => Date.now();
 
-function open() {
-  const file = process.env.MEETINGS_DB ?? join(process.cwd(), "data", "meetings.db");
-  mkdirSync(dirname(file), { recursive: true });
-  const db = new DatabaseSync(file);
-  db.exec("PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE");
-  const { user_version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  if (user_version < 1) {
-    // UNIQUE on slot (venue + day + hour) is what makes double booking impossible.
-    db.exec(`CREATE TABLE meetings (
+const tables: Statement[] = [
+  {
+    // UNIQUE on slot (venue + date + hour) is what makes double booking impossible.
+    sql: `CREATE TABLE meetings (
       id TEXT PRIMARY KEY,
       slot TEXT NOT NULL UNIQUE,
       name TEXT NOT NULL,
       department TEXT NOT NULL,
-      request TEXT NOT NULL
-    ) STRICT`);
-  }
-  if (user_version < 2) {
-    db.exec("ALTER TABLE meetings ADD COLUMN urgent INTEGER NOT NULL DEFAULT 0; PRAGMA user_version = 2");
-  }
-  if (user_version < 3) {
-    // Older meetings have no value here, so it starts as empty text.
-    db.exec(`ALTER TABLE meetings ADD COLUMN meet_with TEXT NOT NULL DEFAULT '""'; PRAGMA user_version = 3`);
-  }
-  if (user_version < 4) {
-    db.exec(`CREATE TABLE questions (
+      meet_with TEXT NOT NULL,
+      request TEXT NOT NULL,
+      urgent INTEGER NOT NULL DEFAULT 0
+    ) STRICT`,
+  },
+  {
+    sql: `CREATE TABLE questions (
       id INTEGER PRIMARY KEY,
       from_department TEXT NOT NULL,
       to_department TEXT NOT NULL,
       moved_from TEXT,
       question TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'meeting', 'done'))
-    ) STRICT;
-    CREATE TABLE responses (
+    ) STRICT`,
+  },
+  {
+    sql: `CREATE TABLE responses (
       id INTEGER PRIMARY KEY,
       question_id INTEGER NOT NULL REFERENCES questions (id),
       department TEXT NOT NULL,
       text TEXT NOT NULL
-    ) STRICT;
-    PRAGMA user_version = 4`);
-    for (const q of sampleQuestions) {
-      const to = JSON.stringify(q.to);
-      const { lastInsertRowid } = db
-        .prepare("INSERT INTO questions (from_department, to_department, question, status) VALUES (?, ?, ?, ?)")
-        .run(JSON.stringify(q.from), to, JSON.stringify(q.question), q.status ?? "open");
-      if (q.response)
-        db.prepare("INSERT INTO responses (question_id, department, text) VALUES (?, ?, ?)").run(
-          lastInsertRowid,
-          to,
-          JSON.stringify(q.response),
-        );
-    }
-  }
-  const now = currentTime();
-  if (user_version < 5) {
-    // Meetings used to be saved by weekday only. Each one gets its next real date.
-    const move = db.prepare("UPDATE meetings SET slot = ? WHERE slot = ?");
-    for (const { slot } of db.prepare("SELECT slot FROM meetings").all() as { slot: string }[])
-      move.run(datedSlot(slot, now), slot);
-    db.exec(`PRAGMA user_version = ${VERSION}`);
-  }
-  if (user_version === 0) {
-    for (const [slot, m] of Object.entries(sampleMeetings))
-      insert(db, { slot: datedSlot(slot, now), urgent: false, ...m });
-  }
-  db.exec("COMMIT");
-  return db;
-}
+    ) STRICT`,
+  },
+];
 
-/** Opened once. After an update of this file adds a version, it is opened again. */
-export function getDb() {
-  if (store.meetingsDb?.version !== VERSION) store.meetingsDb = { version: VERSION, db: open() };
-  return store.meetingsDb.db;
-}
-
-export const currentTime = () => Date.now();
-
-function insert(db: DatabaseSync, m: MeetingInput) {
-  db.prepare("INSERT INTO meetings (id, slot, name, department, meet_with, request, urgent) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
+const insertMeeting = (m: MeetingInput): Statement => ({
+  sql: "INSERT INTO meetings (id, slot, name, department, meet_with, request, urgent) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  args: [
     randomUUID(),
     m.slot,
     JSON.stringify(m.name),
@@ -97,22 +53,76 @@ function insert(db: DatabaseSync, m: MeetingInput) {
     JSON.stringify(m.meetWith),
     JSON.stringify(m.request),
     Number(m.urgent),
-  );
+  ],
+});
+
+function samples(): Statement[] {
+  const now = currentTime();
+  return [
+    ...Object.entries(sampleMeetings).map(([slot, m]) =>
+      insertMeeting({ slot: datedSlot(slot, now), urgent: false, ...m }),
+    ),
+    ...sampleQuestions.flatMap((q, i) => {
+      const id = i + 1;
+      const to = JSON.stringify(q.to);
+      const question: Statement = {
+        sql: "INSERT INTO questions (id, from_department, to_department, question, status) VALUES (?, ?, ?, ?, ?)",
+        args: [id, JSON.stringify(q.from), to, JSON.stringify(q.question), q.status ?? "open"],
+      };
+      if (!q.response) return [question];
+      const response: Statement = {
+        sql: "INSERT INTO responses (question_id, department, text) VALUES (?, ?, ?)",
+        args: [id, to, JSON.stringify(q.response)],
+      };
+      return [question, response];
+    }),
+  ];
 }
 
-const SQLITE_CONSTRAINT_UNIQUE = 2067;
+async function open() {
+  const sql = await openSql();
+  const isReady = async () => {
+    const [found] = await sql.batch([{ sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'meetings'" }]);
+    return found.rows.length > 0;
+  };
+  if (!(await isReady())) {
+    try {
+      await sql.batch([...tables, ...samples()]);
+    } catch (error) {
+      // Another visitor may have set it up at the same moment. Then there is nothing left to do.
+      if (!(await isReady())) throw error;
+    }
+  }
+  return sql;
+}
 
-function unlessTaken(write: () => SaveResult): SaveResult {
+/** Opened once. If opening fails, the next visit tries again. */
+export function getSql() {
+  store.meetingsSql ??= open().catch((error) => {
+    store.meetingsSql = undefined;
+    throw error;
+  });
+  return store.meetingsSql;
+}
+
+async function write(statement: Statement): Promise<SaveResult> {
+  const sql = await getSql();
   try {
-    return write();
+    const [{ changes }] = await sql.batch([statement]);
+    return changes ? "ok" : "missing";
   } catch (error) {
-    if ((error as { errcode?: number }).errcode === SQLITE_CONSTRAINT_UNIQUE) return "taken";
+    if (String(error).includes("UNIQUE constraint failed: meetings.slot")) return "taken";
     throw error;
   }
 }
 
-export function listMeetings(): Meetings {
-  const rows = getDb().prepare("SELECT id, slot, name, department, meet_with, request, urgent FROM meetings").all() as {
+export async function listMeetings(): Promise<Meetings> {
+  const sql = await getSql();
+  const [{ rows }] = await sql.batch([
+    { sql: "SELECT id, slot, name, department, meet_with, request, urgent FROM meetings" },
+  ]);
+  const result: Meetings = {};
+  for (const row of rows as {
     id: string;
     slot: SlotId;
     name: string;
@@ -120,9 +130,7 @@ export function listMeetings(): Meetings {
     meet_with: string;
     request: string;
     urgent: number;
-  }[];
-  const result: Meetings = {};
-  for (const row of rows) {
+  }[]) {
     result[row.slot] = {
       id: row.id,
       name: JSON.parse(row.name),
@@ -135,31 +143,20 @@ export function listMeetings(): Meetings {
   return result;
 }
 
-export const addMeeting = (m: MeetingInput) =>
-  unlessTaken(() => {
-    insert(getDb(), m);
-    return "ok";
-  });
+export const addMeeting = (m: MeetingInput) => write(insertMeeting(m));
 
 export const updateMeeting = (id: string, m: MeetingInput) =>
-  unlessTaken(() => {
-    const { changes } = getDb()
-      .prepare(
-        "UPDATE meetings SET slot = ?, name = ?, department = ?, meet_with = ?, request = ?, urgent = ? WHERE id = ?",
-      )
-      .run(
-        m.slot,
-        JSON.stringify(m.name),
-        JSON.stringify(m.department),
-        JSON.stringify(m.meetWith),
-        JSON.stringify(m.request),
-        Number(m.urgent),
-        id,
-      );
-    return changes ? "ok" : "missing";
+  write({
+    sql: "UPDATE meetings SET slot = ?, name = ?, department = ?, meet_with = ?, request = ?, urgent = ? WHERE id = ?",
+    args: [
+      m.slot,
+      JSON.stringify(m.name),
+      JSON.stringify(m.department),
+      JSON.stringify(m.meetWith),
+      JSON.stringify(m.request),
+      Number(m.urgent),
+      id,
+    ],
   });
 
-export function removeMeeting(id: string): SaveResult {
-  const { changes } = getDb().prepare("DELETE FROM meetings WHERE id = ?").run(id);
-  return changes ? "ok" : "missing";
-}
+export const removeMeeting = (id: string) => write({ sql: "DELETE FROM meetings WHERE id = ?", args: [id] });

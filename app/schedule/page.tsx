@@ -11,6 +11,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: text.title[lang], description: text.intro[lang] };
 }
 
-export default function Page() {
-  return <ScheduleScreen initialMeetings={listMeetings()} initialNow={currentTime()} />;
+export default async function Page() {
+  return <ScheduleScreen initialMeetings={await listMeetings()} initialNow={currentTime()} />;
 }
