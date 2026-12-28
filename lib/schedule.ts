@@ -1,4 +1,6 @@
+import { addDays, isRealDate, startOf, today, weekday, weekStart } from "./dates";
 import type { Lang, Localized } from "./i18n";
+import { toArabicDigits } from "./numbers";
 
 export const venues = [
   { id: "gold", label: { en: "Gold", ar: "الذهبية" } },
@@ -17,9 +19,8 @@ export const days = [
 export const hours = [8, 9, 10, 11, 12, 13, 14] as const;
 
 export type VenueId = (typeof venues)[number]["id"];
-export type DayId = (typeof days)[number]["id"];
 export type Hour = (typeof hours)[number];
-export type SlotId = `${VenueId}-${DayId}-${Hour}`;
+export type SlotId = `${VenueId}-${string}-${Hour}`;
 type MeetingText = {
   name: string | Localized;
   department: string | Localized;
@@ -31,54 +32,82 @@ export type Meeting = MeetingText & { id: string; urgent: boolean };
 export type MeetingInput = MeetingText & { slot: SlotId; urgent: boolean };
 export type Meetings = Partial<Record<SlotId, Meeting>>;
 
-export const slotId = (venue: VenueId, day: DayId, hour: Hour): SlotId =>
-  `${venue}-${day}-${hour}`;
+export const slotId = (venue: VenueId, date: string, hour: Hour): SlotId =>
+  `${venue}-${date}-${hour}`;
 
 export const NAME_MAX = 60;
 export const DEPARTMENT_MAX = 60;
 export const REQUEST_MAX = 300;
 
-export const isSlotId = (value: unknown): value is SlotId =>
-  venues.some((v) => days.some((d) => hours.some((h) => slotId(v.id, d.id, h) === value)));
-
-export function parseSlot(slot: SlotId): { venue: VenueId; day: DayId; hour: Hour } {
-  const [venue, day, hour] = slot.split("-");
-  return { venue: venue as VenueId, day: day as DayId, hour: Number(hour) as Hour };
+/** Checks for a known venue and hour, on a real date from Sunday to Thursday. */
+export function isSlotId(value: unknown): value is SlotId {
+  if (typeof value !== "string") return false;
+  const { venue, date, hour } = parseSlot(value as SlotId);
+  return (
+    isRealDate(date) &&
+    weekday(date) < days.length &&
+    venues.some((v) => v.id === venue) &&
+    hours.some((h) => h === hour) &&
+    slotId(venue, date, hour) === value
+  );
 }
 
-/** The next time this weekly slot starts, on the clock of the person's device. */
-export function nextStart(slot: SlotId, now: number) {
-  const { day, hour } = parseSlot(slot);
-  const date = new Date(now);
-  // `days` starts on Sunday, the same as getDay().
-  const daysAhead = (days.findIndex((d) => d.id === day) - date.getDay() + 7) % 7;
-  date.setDate(date.getDate() + daysAhead);
-  date.setHours(hour, 0, 0, 0);
-  if (date.getTime() <= now) date.setDate(date.getDate() + 7);
-  return date.getTime();
+export function parseSlot(slot: SlotId): { venue: VenueId; date: string; hour: Hour } {
+  const parts = slot.split("-");
+  return { venue: parts[0] as VenueId, date: parts.slice(1, 4).join("-"), hour: Number(parts[4]) as Hour };
 }
 
-export function firstFreeSlot(meetings: Meetings, venue: VenueId): SlotId {
-  for (const day of days)
+export const slotStart = (slot: SlotId) => {
+  const { date, hour } = parseSlot(slot);
+  return startOf(date, hour);
+};
+
+const WEEKS_AHEAD = 8;
+
+/** The working days people can choose, from today on. */
+export function bookableDates(now: number) {
+  const first = weekStart(today(now));
+  return Array.from({ length: WEEKS_AHEAD * 7 }, (_, i) => addDays(first, i)).filter(
+    (date) => weekday(date) < days.length && startOf(date, hours[hours.length - 1]) > now,
+  );
+}
+
+export function firstFreeSlot(meetings: Meetings, venue: VenueId, now: number): SlotId {
+  const dates = bookableDates(now);
+  for (const date of dates)
     for (const hour of hours) {
-      const id = slotId(venue, day.id, hour);
-      if (!meetings[id]) return id;
+      const id = slotId(venue, date, hour);
+      if (!meetings[id] && slotStart(id) > now) return id;
     }
-  return slotId(venue, days[0].id, hours[0]);
+  return slotId(venue, dates[0], hours[0]);
 }
 
 export const localize = (value: string | Localized, lang: Lang) =>
   typeof value === "string" ? value : value[lang];
 
-export function formatHour(hour: number, lang: Lang) {
-  const h = hour % 12 || 12;
-  if (lang === "en") return `${h}:00 ${hour < 12 ? "AM" : "PM"}`;
-  const digits = `${h}:00`.replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
-  return `${digits} ${hour < 12 ? "ص" : "م"}`;
+/** Turns a 24-hour time such as "14:38" into the way people read it. */
+export function formatClock(time: string, lang: Lang) {
+  const [hours, minutes] = time.split(":");
+  const hour = Number(hours);
+  const clock = `${hour % 12 || 12}:${minutes}`;
+  if (lang === "en") return `${clock} ${hour < 12 ? "AM" : "PM"}`;
+  return `${toArabicDigits(clock)} ${hour < 12 ? "ص" : "م"}`;
+}
+
+export const formatHour = (hour: number, lang: Lang) => formatClock(`${hour}:00`, lang);
+
+/** Gives a slot saved only by weekday, such as "gold-sun-9", its next real date. */
+export function datedSlot(weekly: string, now: number): SlotId {
+  const [venue, day, hour] = weekly.split("-");
+  const index = days.findIndex((d) => d.id === day);
+  const slots = bookableDates(now)
+    .filter((date) => weekday(date) === index)
+    .map((date) => slotId(venue as VenueId, date, Number(hour) as Hour));
+  return slots.find((slot) => slotStart(slot) > now) ?? slots[0];
 }
 
 // Made-up data only.
-export const sampleMeetings: Partial<Record<SlotId, MeetingText>> = {
+export const sampleMeetings: Record<string, MeetingText> = {
   "gold-sun-9": {
     name: { en: "Guest Falcon", ar: "الضيف صقر" },
     department: { en: "Events", ar: "الفعاليات" },

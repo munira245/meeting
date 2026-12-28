@@ -4,11 +4,13 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { sampleQuestions } from "./questions";
-import { sampleMeetings, type Meeting, type MeetingInput, type Meetings, type SlotId } from "./schedule";
+import { datedSlot, sampleMeetings, type Meeting, type MeetingInput, type Meetings, type SlotId } from "./schedule";
 
 export type SaveResult = "ok" | "taken" | "missing";
 
-const store = globalThis as typeof globalThis & { meetingsDb?: DatabaseSync };
+const store = globalThis as typeof globalThis & { meetingsDb?: { version: number; db: DatabaseSync } };
+
+const VERSION = 5;
 
 function open() {
   const file = process.env.MEETINGS_DB ?? join(process.cwd(), "data", "meetings.db");
@@ -62,15 +64,29 @@ function open() {
         );
     }
   }
+  const now = currentTime();
+  if (user_version < 5) {
+    // Meetings used to be saved by weekday only. Each one gets its next real date.
+    const move = db.prepare("UPDATE meetings SET slot = ? WHERE slot = ?");
+    for (const { slot } of db.prepare("SELECT slot FROM meetings").all() as { slot: string }[])
+      move.run(datedSlot(slot, now), slot);
+    db.exec(`PRAGMA user_version = ${VERSION}`);
+  }
   if (user_version === 0) {
     for (const [slot, m] of Object.entries(sampleMeetings))
-      insert(db, { slot: slot as SlotId, urgent: false, ...m });
+      insert(db, { slot: datedSlot(slot, now), urgent: false, ...m });
   }
   db.exec("COMMIT");
   return db;
 }
 
-export const getDb = () => (store.meetingsDb ??= open());
+/** Opened once. After an update of this file adds a version, it is opened again. */
+export function getDb() {
+  if (store.meetingsDb?.version !== VERSION) store.meetingsDb = { version: VERSION, db: open() };
+  return store.meetingsDb.db;
+}
+
+export const currentTime = () => Date.now();
 
 function insert(db: DatabaseSync, m: MeetingInput) {
   db.prepare("INSERT INTO meetings (id, slot, name, department, meet_with, request, urgent) VALUES (?, ?, ?, ?, ?, ?, ?)").run(

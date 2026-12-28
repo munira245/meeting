@@ -1,0 +1,33 @@
+.card {
+  /* Keeps the form still while the times load. */
+  min-height: 92px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.hijri {
+  font-weight: 700;
+}
+
+.prayers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin: 4px 0 0;
+}
+
+.prayers dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.prayers dd {
+  margin: 0;
+  font-weight: 500;
+}

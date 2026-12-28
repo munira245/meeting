@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { nextStart, type Meeting, type Meetings, type SlotId } from "./schedule";
+import { slotStart, type Meeting, type Meetings, type SlotId } from "./schedule";
 
 type Reminder = { slot: SlotId; start: number };
 type Reminders = Record<string, Reminder>;
@@ -76,7 +76,7 @@ function takeDue(meetings: Meetings, now: number): DueMeeting[] {
     const slot = slots.get(id);
     // A meeting that was moved is reminded at its new time.
     const moved = slot !== undefined && slot !== saved.slot;
-    const reminder = moved ? { slot, start: nextStart(slot, now) } : saved;
+    const reminder = moved ? { slot, start: slotStart(slot) } : saved;
     const meeting = slot && meetings[slot];
     if (now >= reminder.start) {
       changed = true;
@@ -130,7 +130,7 @@ export function useReminders() {
     canNotify,
     has: (id: string) => id in reminders,
     set: (id: string, slot: SlotId) =>
-      write({ ...read(), [id]: { slot, start: nextStart(slot, Date.now()) } }),
+      write({ ...read(), [id]: { slot, start: slotStart(slot) } }),
     clear: (id: string) => {
       const next = { ...read() };
       delete next[id];

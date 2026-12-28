@@ -18,7 +18,13 @@
   color: var(--muted);
 }
 
-.free:hover {
+.free:disabled {
+  border-color: transparent;
+  background: var(--page);
+  cursor: default;
+}
+
+.free:hover:enabled {
   border-color: var(--accent);
   color: var(--accent);
 }

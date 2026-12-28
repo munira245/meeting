@@ -23,6 +23,12 @@
   text-align: start;
 }
 
+.date {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .table td {
   height: 126px;
   padding: 4px;

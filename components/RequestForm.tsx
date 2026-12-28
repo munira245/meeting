@@ -2,10 +2,12 @@
 
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import {
-  days, DEPARTMENT_MAX, formatHour, hours, NAME_MAX, parseSlot, REQUEST_MAX, slotId, venues,
-  type DayId, type Hour, type Meeting, type Meetings, type SlotId, type VenueId,
+  days, DEPARTMENT_MAX, formatHour, hours, NAME_MAX, parseSlot, REQUEST_MAX, slotId, slotStart, venues,
+  type Hour, type Meeting, type Meetings, type SlotId, type VenueId,
 } from "@/lib/schedule";
+import { addDays, formatDate, weekday, weekStart } from "@/lib/dates";
 import { Button } from "./Button";
+import { DayCard } from "./DayCard";
 import { Field } from "./Field";
 import { useLanguage } from "./LanguageProvider";
 import { RemindButton } from "./RemindButton";
@@ -17,6 +19,9 @@ type Props = {
   draft: Draft;
   editing: Meeting | null;
   meetings: Meetings;
+  now: number;
+  /** The dates people can choose. */
+  dates: string[];
   busy: boolean;
   remind: boolean;
   canNotify: boolean;
@@ -29,7 +34,7 @@ type Props = {
 };
 
 export function RequestForm({
-  draft, editing, meetings, busy, remind, canNotify, nameRef, onChange, onRemind, onSave, onRemove, onCancel,
+  draft, editing, meetings, now, dates, busy, remind, canNotify, nameRef, onChange, onRemind, onSave, onRemove, onCancel,
 }: Props) {
   const { lang, t } = useLanguage();
   const [checked, setChecked] = useState(false);
@@ -38,10 +43,22 @@ export function RequestForm({
   const meetWithRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef<HTMLTextAreaElement>(null);
 
-  const { venue, day, hour } = parseSlot(draft.slot);
+  const { venue, date, hour } = parseSlot(draft.slot);
   const isTaken = (slot: SlotId) => Boolean(meetings[slot]) && meetings[slot]?.id !== editing?.id;
 
+  // A meeting that is already saved can keep its time, even after it has passed.
+  const isPassed = (slot: SlotId) => slotStart(slot) <= now && !(editing && meetings[slot]?.id === editing.id);
+
   const taken = isTaken(draft.slot);
+  const passed = isPassed(draft.slot);
+  const badTime = taken || passed;
+  const setDate = (next: string) => onChange({ ...draft, slot: slotId(venue, next, hour) });
+
+  // Stays in the same week, unless that day has passed.
+  function changeDay(index: number) {
+    const same = addDays(weekStart(date), index);
+    setDate(dates.includes(same) ? same : (dates.find((d) => weekday(d) === index) ?? same));
+  }
   const noName = !draft.name.trim();
   const noDepartment = !draft.department.trim();
   const noMeetWith = !draft.meetWith.trim();
@@ -56,10 +73,10 @@ export function RequestForm({
 
   function trySave(asUrgent: boolean) {
     if (busy) return;
-    const invalid = taken || noName || noDepartment || noMeetWith || noRequest;
+    const invalid = badTime || noName || noDepartment || noMeetWith || noRequest;
     setChecked(invalid);
     if (!invalid) return onSave(asUrgent);
-    const first = taken
+    const first = badTime
       ? timeRef
       : noName
         ? nameRef
@@ -83,7 +100,7 @@ export function RequestForm({
             <select
               {...control}
               value={venue}
-              onChange={(e) => onChange({ ...draft, slot: slotId(e.target.value as VenueId, day, hour) })}
+              onChange={(e) => onChange({ ...draft, slot: slotId(e.target.value as VenueId, date, hour) })}
             >
               {venues.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -97,18 +114,31 @@ export function RequestForm({
           {(control) => (
             <select
               {...control}
-              value={day}
-              onChange={(e) => onChange({ ...draft, slot: slotId(venue, e.target.value as DayId, hour) })}
+              value={weekday(date)}
+              onChange={(e) => changeDay(Number(e.target.value))}
             >
-              {days.map((d) => (
-                <option key={d.id} value={d.id}>
+              {days.map((d, i) => (
+                <option key={d.id} value={i}>
                   {d.label[lang]}
                 </option>
               ))}
             </select>
           )}
         </Field>
+        <Field label={t("date")}>
+          {(control) => (
+            <select {...control} value={date} onChange={(e) => setDate(e.target.value)}>
+              {(dates.includes(date) ? dates : [date, ...dates]).map((d) => (
+                <option key={d} value={d}>
+                  {formatDate(d, lang)}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
       </div>
+
+      <DayCard date={date} />
 
       <div className={styles.timeRow}>
         <Field label={t("time")}>
@@ -117,12 +147,12 @@ export function RequestForm({
               {...control}
               ref={timeRef}
               value={hour}
-              aria-invalid={taken}
-              aria-describedby={taken ? "slot-error" : undefined}
-              onChange={(e) => onChange({ ...draft, slot: slotId(venue, day, Number(e.target.value) as Hour) })}
+              aria-invalid={badTime}
+              aria-describedby={badTime ? "slot-error" : undefined}
+              onChange={(e) => onChange({ ...draft, slot: slotId(venue, date, Number(e.target.value) as Hour) })}
             >
               {hours.map((h) => (
-                <option key={h} value={h} disabled={isTaken(slotId(venue, day, h))}>
+                <option key={h} value={h} disabled={isTaken(slotId(venue, date, h)) || isPassed(slotId(venue, date, h))}>
                   {formatHour(h, lang)}
                 </option>
               ))}
@@ -136,9 +166,9 @@ export function RequestForm({
           {t(canNotify ? "reminderHint" : "reminderHintPage")}
         </p>
       )}
-      {taken && (
+      {badTime && (
         <p id="slot-error" role="alert" className={styles.error}>
-          {t("slotTaken")}
+          {t(taken ? "slotTaken" : "slotPassed")}
         </p>
       )}
 

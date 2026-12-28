@@ -3,10 +3,12 @@
 import { useRef, useState } from "react";
 import type { Localized, TextKey } from "@/lib/i18n";
 import {
-  firstFreeSlot, localize, parseSlot, slotId, venues,
-  type DayId, type Meeting, type MeetingInput, type Meetings, type SlotId, type VenueId,
+  bookableDates, firstFreeSlot, localize, parseSlot, slotId, venues,
+  type Meeting, type MeetingInput, type Meetings, type SlotId, type VenueId,
 } from "@/lib/schedule";
+import { today, weekStart } from "@/lib/dates";
 import { useMeetings } from "@/lib/useMeetings";
+import { useNow } from "@/lib/useNow";
 import { useReminders } from "@/lib/useReminders";
 import type { RequestResult } from "@/lib/useShared";
 import { useLanguage } from "./LanguageProvider";
@@ -28,27 +30,30 @@ const problems = {
 
 const emptyDraft = (slot: SlotId): Draft => ({ slot, name: "", department: "", meetWith: "", request: "", remind: false });
 
-export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings }) {
+export function ScheduleScreen({ initialMeetings, initialNow }: { initialMeetings: Meetings; initialNow: number }) {
   const { lang } = useLanguage();
+  const now = useNow(initialNow);
+  const dates = bookableDates(now);
   const { meetings, busy, add, update, remove } = useMeetings(initialMeetings);
   const reminders = useReminders();
   // null means "nothing picked yet": the form then offers the first free time.
   const [picked, setPicked] = useState<Draft | null>(null);
   const [editing, setEditing] = useState<Meeting | null>(null);
   const [venue, setVenue] = useState<VenueId>(venues[0].id);
-  const [day, setDay] = useState<DayId | null>(null);
+  // The date on screen in the timetable. null means it follows the form.
+  const [viewed, setViewed] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [formVersion, setFormVersion] = useState(0);
   const nameRef = useRef<HTMLInputElement>(null);
 
-  const draft = picked ?? emptyDraft(firstFreeSlot(meetings, venue));
-  const activeDay = day ?? parseSlot(draft.slot).day;
+  const draft = picked ?? emptyDraft(firstFreeSlot(meetings, venue, now));
+  const activeDate = viewed ?? parseSlot(draft.slot).date;
 
   function changeDraft(next: Draft) {
     if (next.slot !== draft.slot) {
       const slot = parseSlot(next.slot);
       setVenue(slot.venue);
-      setDay(slot.day);
+      setViewed(slot.date);
     }
     setPicked(next);
     setNotice(null);
@@ -59,9 +64,9 @@ export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings 
     setNotice(null);
     // A new booking follows the venue on screen; an edited meeting stays where it is.
     if (!editing && picked) {
-      const { day, hour } = parseSlot(picked.slot);
-      const same = slotId(next, day, hour);
-      setPicked({ ...picked, slot: meetings[same] ? firstFreeSlot(meetings, next) : same });
+      const { date, hour } = parseSlot(picked.slot);
+      const same = slotId(next, date, hour);
+      setPicked({ ...picked, slot: meetings[same] ? firstFreeSlot(meetings, next, now) : same });
     }
   }
 
@@ -86,7 +91,7 @@ export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings 
   }
 
   function resetForm(message?: Notice) {
-    setDay(activeDay);
+    setViewed(activeDate);
     setPicked(null);
     setEditing(null);
     setFormVersion((v) => v + 1);
@@ -163,9 +168,12 @@ export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings 
           meetings={meetings}
           selected={draft.slot}
           venue={venue}
-          activeDay={activeDay}
+          activeDate={activeDate}
+          now={now}
+          firstWeek={weekStart(today(now))}
+          lastWeek={weekStart(dates[dates.length - 1])}
           onVenueChange={changeVenue}
-          onDayChange={setDay}
+          onDateChange={setViewed}
           hasReminder={reminders.has}
           onSelect={selectSlot}
         />
@@ -176,6 +184,8 @@ export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings 
             draft={draft}
             editing={editing}
             meetings={meetings}
+            now={now}
+            dates={dates}
             busy={busy}
             remind={remind}
             canNotify={reminders.canNotify}

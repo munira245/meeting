@@ -12,9 +12,18 @@
 }
 
 .row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+}
+
+.row > * {
+  flex: 1 1 130px;
+}
+
+/* The date is longer, so it takes its own line when the form is narrow. */
+.row > :last-child {
+  flex-basis: 180px;
 }
 
 .timeRow {
