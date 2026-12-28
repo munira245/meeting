@@ -15,7 +15,7 @@ function open() {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE");
   const { user_version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  if (user_version === 0) {
+  if (user_version < 1) {
     // UNIQUE on slot (venue + day + hour) is what makes double booking impossible.
     db.exec(`CREATE TABLE meetings (
       id TEXT PRIMARY KEY,
@@ -24,8 +24,17 @@ function open() {
       department TEXT NOT NULL,
       request TEXT NOT NULL
     ) STRICT`);
-    for (const [slot, m] of Object.entries(sampleMeetings)) insert(db, { slot: slot as SlotId, ...m });
-    db.exec("PRAGMA user_version = 1");
+  }
+  if (user_version < 2) {
+    db.exec("ALTER TABLE meetings ADD COLUMN urgent INTEGER NOT NULL DEFAULT 0; PRAGMA user_version = 2");
+  }
+  if (user_version < 3) {
+    // Older meetings have no value here, so it starts as empty text.
+    db.exec(`ALTER TABLE meetings ADD COLUMN meet_with TEXT NOT NULL DEFAULT '""'; PRAGMA user_version = 3`);
+  }
+  if (user_version === 0) {
+    for (const [slot, m] of Object.entries(sampleMeetings))
+      insert(db, { slot: slot as SlotId, urgent: false, ...m });
   }
   db.exec("COMMIT");
   return db;
@@ -34,12 +43,14 @@ function open() {
 const getDb = () => (store.meetingsDb ??= open());
 
 function insert(db: DatabaseSync, m: MeetingInput) {
-  db.prepare("INSERT INTO meetings (id, slot, name, department, request) VALUES (?, ?, ?, ?, ?)").run(
+  db.prepare("INSERT INTO meetings (id, slot, name, department, meet_with, request, urgent) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
     randomUUID(),
     m.slot,
     JSON.stringify(m.name),
     JSON.stringify(m.department),
+    JSON.stringify(m.meetWith),
     JSON.stringify(m.request),
+    Number(m.urgent),
   );
 }
 
@@ -55,12 +66,14 @@ function unlessTaken(write: () => SaveResult): SaveResult {
 }
 
 export function listMeetings(): Meetings {
-  const rows = getDb().prepare("SELECT id, slot, name, department, request FROM meetings").all() as {
+  const rows = getDb().prepare("SELECT id, slot, name, department, meet_with, request, urgent FROM meetings").all() as {
     id: string;
     slot: SlotId;
     name: string;
     department: string;
+    meet_with: string;
     request: string;
+    urgent: number;
   }[];
   const result: Meetings = {};
   for (const row of rows) {
@@ -68,7 +81,9 @@ export function listMeetings(): Meetings {
       id: row.id,
       name: JSON.parse(row.name),
       department: JSON.parse(row.department),
+      meetWith: JSON.parse(row.meet_with),
       request: JSON.parse(row.request),
+      urgent: row.urgent === 1,
     } satisfies Meeting;
   }
   return result;
@@ -83,8 +98,18 @@ export const addMeeting = (m: MeetingInput) =>
 export const updateMeeting = (id: string, m: MeetingInput) =>
   unlessTaken(() => {
     const { changes } = getDb()
-      .prepare("UPDATE meetings SET slot = ?, name = ?, department = ?, request = ? WHERE id = ?")
-      .run(m.slot, JSON.stringify(m.name), JSON.stringify(m.department), JSON.stringify(m.request), id);
+      .prepare(
+        "UPDATE meetings SET slot = ?, name = ?, department = ?, meet_with = ?, request = ?, urgent = ? WHERE id = ?",
+      )
+      .run(
+        m.slot,
+        JSON.stringify(m.name),
+        JSON.stringify(m.department),
+        JSON.stringify(m.meetWith),
+        JSON.stringify(m.request),
+        Number(m.urgent),
+        id,
+      );
     return changes ? "ok" : "missing";
   });
 

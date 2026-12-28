@@ -11,22 +11,29 @@ export function SlotButton({ when, meeting, selected, reminder, onSelect }: Prop
   const { lang, t } = useLanguage();
   const name = meeting && localize(meeting.name, lang);
   const department = meeting && localize(meeting.department, lang);
+  const meetWith = meeting && localize(meeting.meetWith, lang);
   const request = meeting && localize(meeting.request, lang);
   return (
     <button
       type="button"
       className={`${styles.slot} ${meeting ? styles.booked : styles.free}`}
       aria-pressed={selected}
-      aria-label={[when, ...(meeting ? [t("booked"), name, department, request, ...(reminder ? [t("reminderOn")] : [])] : [t("free")])].join(", ")}
+      aria-label={[when, ...(meeting ? [t("booked"), ...(meeting.urgent ? [t("urgent")] : []), name, department, ...(meetWith ? [`${t("with")} ${meetWith}`] : []), request, ...(reminder ? [t("reminderOn")] : [])] : [t("free")])].join(", ")}
       onClick={onSelect}
     >
       {meeting ? (
         <>
+          {meeting.urgent && <span className={styles.urgent}>{t("urgent")}</span>}
           <span className={styles.top}>
             <bdi className={styles.name}>{name}</bdi>
             {reminder && <BellIcon filled />}
           </span>
           <bdi className={styles.department}>{department}</bdi>
+          {meetWith && (
+            <span className={styles.department}>
+              {t("with")} <bdi>{meetWith}</bdi>
+            </span>
+          )}
           <bdi className={styles.request}>{request}</bdi>
         </>
       ) : (

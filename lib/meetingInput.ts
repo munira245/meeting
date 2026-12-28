@@ -17,7 +17,8 @@ export async function readMeetingInput(request: Request): Promise<MeetingInput |
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const name = parseText(body?.name, NAME_MAX);
   const department = parseText(body?.department, DEPARTMENT_MAX);
+  const meetWith = parseText(body?.meetWith, DEPARTMENT_MAX);
   const text = parseText(body?.request, REQUEST_MAX);
-  if (!body || !isSlotId(body.slot) || !name || !department || !text) return null;
-  return { slot: body.slot, name, department, request: text };
+  if (!body || !isSlotId(body.slot) || !name || !department || !meetWith || !text) return null;
+  return { slot: body.slot, name, department, meetWith, request: text, urgent: body.urgent === true };
 }

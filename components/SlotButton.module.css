@@ -47,6 +47,17 @@
   line-height: 1.4;
 }
 
+.urgent {
+  align-self: flex-start;
+  margin-bottom: 2px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
 .top {
   display: flex;
   justify-content: space-between;
@@ -69,4 +80,13 @@
 
 .request {
   font-size: 0.875rem;
+}
+
+/* Text in the other language still lines up with the page's side. */
+:global(html[dir="ltr"]) .slot bdi {
+  text-align: left;
+}
+
+:global(html[dir="rtl"]) .slot bdi {
+  text-align: right;
 }

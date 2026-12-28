@@ -15,6 +15,15 @@
   background: #232c72;
 }
 
+.urgent {
+  background: var(--danger);
+  color: #fff;
+}
+
+.urgent:hover {
+  background: #82172c;
+}
+
 .plain {
   border-color: var(--line);
   background: var(--surface);

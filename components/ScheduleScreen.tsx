@@ -13,6 +13,7 @@ import { PageHeader } from "./PageHeader";
 import { ReminderAlerts } from "./ReminderAlerts";
 import { RequestForm, type Draft } from "./RequestForm";
 import { StatusMessage } from "./StatusMessage";
+import { Terms } from "./Terms";
 import { Timetable } from "./Timetable";
 import styles from "./ScheduleScreen.module.css";
 
@@ -24,7 +25,7 @@ const problems = {
   failed: "saveFailed",
 } satisfies Record<Exclude<RequestResult, "ok">, TextKey>;
 
-const emptyDraft = (slot: SlotId): Draft => ({ slot, name: "", department: "", request: "", remind: false });
+const emptyDraft = (slot: SlotId): Draft => ({ slot, name: "", department: "", meetWith: "", request: "", remind: false });
 
 export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings }) {
   const { lang, t } = useLanguage();
@@ -73,6 +74,7 @@ export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings 
         slot,
         name: localize(meeting.name, lang),
         department: localize(meeting.department, lang),
+        meetWith: localize(meeting.meetWith, lang),
         request: localize(meeting.request, lang),
         remind: false,
       });
@@ -115,7 +117,7 @@ export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings 
   const slotOf = (id: string) =>
     (Object.keys(meetings) as SlotId[]).find((s) => meetings[s]?.id === id);
 
-  async function save() {
+  async function save(urgent: boolean) {
     // Text that was not changed keeps both of its translations.
     const merge = (value: string, old?: string | Localized) =>
       old && localize(old, lang) === value ? old : value.trim();
@@ -123,23 +125,25 @@ export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings 
       slot: draft.slot,
       name: merge(draft.name, editing?.name),
       department: merge(draft.department, editing?.department),
+      meetWith: merge(draft.meetWith, editing?.meetWith),
       request: merge(draft.request, editing?.request),
+      urgent,
     };
     const answer = await (editing ? update(editing.id, input) : add(input));
     if (answer.result !== "ok") return showProblem(answer.result);
     const saved = answer.meetings?.[input.slot];
     if (saved && remind) reminders.set(saved.id, input.slot);
-    resetForm({ message: editing ? "savedDone" : "bookedDone" });
+    resetForm({ message: editing ? "savedDone" : urgent ? "urgentDone" : "bookedDone" });
   }
 
   async function removeEditing() {
     if (!editing) return;
     const slot = slotOf(editing.id);
-    const { name, department, request } = editing;
+    const { name, department, meetWith, request, urgent } = editing;
     const { result } = await remove(editing.id);
     if (result !== "ok") return showProblem(result);
     reminders.clear(editing.id);
-    resetForm({ message: "removedDone", undo: slot && { slot, name, department, request }, remind });
+    resetForm({ message: "removedDone", undo: slot && { slot, name, department, meetWith, request, urgent }, remind });
   }
 
   async function undo() {
@@ -186,6 +190,7 @@ export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings 
           />
         </aside>
       </div>
+      <Terms />
     </main>
   );
 }

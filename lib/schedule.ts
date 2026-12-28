@@ -23,10 +23,12 @@ export type SlotId = `${VenueId}-${DayId}-${Hour}`;
 type MeetingText = {
   name: string | Localized;
   department: string | Localized;
+  /** The department they want to meet. */
+  meetWith: string | Localized;
   request: string | Localized;
 };
-export type Meeting = MeetingText & { id: string };
-export type MeetingInput = MeetingText & { slot: SlotId };
+export type Meeting = MeetingText & { id: string; urgent: boolean };
+export type MeetingInput = MeetingText & { slot: SlotId; urgent: boolean };
 export type Meetings = Partial<Record<SlotId, Meeting>>;
 
 export const slotId = (venue: VenueId, day: DayId, hour: Hour): SlotId =>
@@ -80,31 +82,37 @@ export const sampleMeetings: Partial<Record<SlotId, MeetingText>> = {
   "gold-sun-9": {
     name: { en: "Guest Falcon", ar: "الضيف صقر" },
     department: { en: "Events", ar: "الفعاليات" },
+    meetWith: { en: "Marketing", ar: "التسويق" },
     request: { en: "Plan the spring workshop", ar: "التخطيط لورشة الربيع" },
   },
   "diamond-mon-8": {
     name: { en: "Guest Pearl", ar: "الضيفة لؤلؤة" },
     department: { en: "Design", ar: "التصميم" },
+    meetWith: { en: "Projects", ar: "المشاريع" },
     request: { en: "Review the first design draft", ar: "مراجعة مسودة التصميم الأولى" },
   },
   "gold-mon-11": {
     name: { en: "Guest Palm", ar: "الضيف نخلة" },
     department: { en: "Facilities", ar: "المرافق" },
+    meetWith: { en: "Reception", ar: "الاستقبال" },
     request: { en: "Ask for a larger room", ar: "طلب قاعة أكبر" },
   },
   "silver-tue-10": {
     name: { en: "Guest Breeze", ar: "الضيفة نسمة" },
     department: { en: "Training", ar: "التدريب" },
+    meetWith: { en: "Human Resources", ar: "الموارد البشرية" },
     request: { en: "Go over the training plan", ar: "مناقشة خطة التدريب" },
   },
   "diamond-wed-13": {
     name: { en: "Guest Comet", ar: "الضيف مذنّب" },
     department: { en: "Projects", ar: "المشاريع" },
+    meetWith: { en: "Technology", ar: "التقنية" },
     request: { en: "Get help with a project", ar: "طلب مساعدة في مشروع" },
   },
   "silver-thu-9": {
     name: { en: "Guest Coral", ar: "الضيفة مرجانة" },
     department: { en: "Planning", ar: "التخطيط" },
+    meetWith: { en: "Finance", ar: "المالية" },
     request: { en: "Weekly catch-up", ar: "متابعة أسبوعية" },
   },
 };

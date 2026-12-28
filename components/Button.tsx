@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 import styles from "./Button.module.css";
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "plain" | "danger";
+  variant?: "primary" | "urgent" | "plain" | "danger";
 };
 
 export function Button({ variant = "primary", type = "button", ...props }: Props) {
