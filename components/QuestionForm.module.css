@@ -1,0 +1,17 @@
+.form {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.title {
+  font-size: 1.25rem;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}

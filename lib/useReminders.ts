@@ -13,6 +13,8 @@ const CHECK_MS = 5000;
 const none: Reminders = {};
 
 // Reminders are personal, so they stay in this browser and not in the shared database.
+const noDue: DueMeeting[] = [];
+let dueNow = noDue;
 const listeners = new Set<() => void>();
 let current: Reminders | undefined;
 
@@ -34,6 +36,12 @@ function write(next: Reminders) {
   } catch {
     // Storage is blocked: reminders last until the page is closed.
   }
+  listeners.forEach((l) => l());
+}
+
+// Kept outside the screens, so a reminder stays when the person opens the other page.
+function setDue(next: DueMeeting[]) {
+  dueNow = next;
   listeners.forEach((l) => l());
 }
 
@@ -84,10 +92,9 @@ function takeDue(meetings: Meetings, now: number): DueMeeting[] {
   return due;
 }
 
-export function useReminders(meetings: Meetings, describe: (due: DueMeeting) => { title: string; body: string }) {
-  const reminders = useSyncExternalStore(subscribe, read, () => none);
-  const [due, setDue] = useState<DueMeeting[]>([]);
-  const [canNotify, setCanNotify] = useState(notificationsAllowed);
+/** Watches the clock, and tells the person when a meeting is about to start. */
+export function useDueReminders(meetings: Meetings, describe: (due: DueMeeting) => { title: string; body: string }) {
+  const due = useSyncExternalStore(subscribe, () => dueNow, () => noDue);
 
   const latest = useRef({ meetings, describe });
   useEffect(() => {
@@ -98,7 +105,7 @@ export function useReminders(meetings: Meetings, describe: (due: DueMeeting) => 
     const timer = setInterval(() => {
       const found = takeDue(latest.current.meetings, Date.now());
       if (!found.length) return;
-      setDue((old) => [...old, ...found]);
+      setDue([...dueNow, ...found]);
       if (!notificationsAllowed()) return;
       for (const item of found) {
         const { title, body } = latest.current.describe(item);
@@ -112,11 +119,16 @@ export function useReminders(meetings: Meetings, describe: (due: DueMeeting) => 
     return () => clearInterval(timer);
   }, []);
 
+  return { due, dismiss: (id: string) => setDue(dueNow.filter((d) => d.meeting.id !== id)) };
+}
+
+export function useReminders() {
+  const reminders = useSyncExternalStore(subscribe, read, () => none);
+  const [canNotify, setCanNotify] = useState(notificationsAllowed);
+
   return {
-    due,
     canNotify,
     has: (id: string) => id in reminders,
-    dismiss: (id: string) => setDue((old) => old.filter((d) => d.meeting.id !== id)),
     set: (id: string, slot: SlotId) =>
       write({ ...read(), [id]: { slot, start: nextStart(slot, Date.now()) } }),
     clear: (id: string) => {

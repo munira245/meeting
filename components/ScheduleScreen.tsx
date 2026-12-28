@@ -3,14 +3,15 @@
 import { useRef, useState } from "react";
 import type { Localized, TextKey } from "@/lib/i18n";
 import {
-  firstFreeSlot, formatHour, localize, parseSlot, slotId, venues,
+  firstFreeSlot, localize, parseSlot, slotId, venues,
   type DayId, type Meeting, type MeetingInput, type Meetings, type SlotId, type VenueId,
 } from "@/lib/schedule";
-import { useMeetings, type RequestResult } from "@/lib/useMeetings";
+import { useMeetings } from "@/lib/useMeetings";
 import { useReminders } from "@/lib/useReminders";
+import type { RequestResult } from "@/lib/useShared";
 import { useLanguage } from "./LanguageProvider";
 import { PageHeader } from "./PageHeader";
-import { ReminderAlerts } from "./ReminderAlerts";
+import { ReminderWatcher } from "./ReminderWatcher";
 import { RequestForm, type Draft } from "./RequestForm";
 import { StatusMessage } from "./StatusMessage";
 import { Terms } from "./Terms";
@@ -28,12 +29,9 @@ const problems = {
 const emptyDraft = (slot: SlotId): Draft => ({ slot, name: "", department: "", meetWith: "", request: "", remind: false });
 
 export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings }) {
-  const { lang, t } = useLanguage();
+  const { lang } = useLanguage();
   const { meetings, busy, add, update, remove } = useMeetings(initialMeetings);
-  const reminders = useReminders(meetings, ({ slot, meeting }) => ({
-    title: t("reminderTitle"),
-    body: `${formatHour(parseSlot(slot).hour, lang)} · ${localize(meeting.request, lang)}`,
-  }));
+  const reminders = useReminders();
   // null means "nothing picked yet": the form then offers the first free time.
   const [picked, setPicked] = useState<Draft | null>(null);
   const [editing, setEditing] = useState<Meeting | null>(null);
@@ -158,8 +156,8 @@ export function ScheduleScreen({ initialMeetings }: { initialMeetings: Meetings 
 
   return (
     <main className={styles.screen}>
-      <ReminderAlerts due={reminders.due} onDismiss={reminders.dismiss} />
-      <PageHeader />
+      <ReminderWatcher meetings={meetings} />
+      <PageHeader title="title" intro="intro" />
       <div className={styles.content}>
         <Timetable
           meetings={meetings}

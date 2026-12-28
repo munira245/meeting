@@ -1,0 +1,60 @@
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.departments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  color: var(--muted);
+}
+
+.departments bdi {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.question {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.book {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* The empty message area should not add space at the bottom. */
+.card > :last-child:empty {
+  margin-top: -16px;
+}

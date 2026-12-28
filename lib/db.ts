@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { sampleQuestions } from "./questions";
 import { sampleMeetings, type Meeting, type MeetingInput, type Meetings, type SlotId } from "./schedule";
 
 export type SaveResult = "ok" | "taken" | "missing";
@@ -32,6 +33,35 @@ function open() {
     // Older meetings have no value here, so it starts as empty text.
     db.exec(`ALTER TABLE meetings ADD COLUMN meet_with TEXT NOT NULL DEFAULT '""'; PRAGMA user_version = 3`);
   }
+  if (user_version < 4) {
+    db.exec(`CREATE TABLE questions (
+      id INTEGER PRIMARY KEY,
+      from_department TEXT NOT NULL,
+      to_department TEXT NOT NULL,
+      moved_from TEXT,
+      question TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'meeting', 'done'))
+    ) STRICT;
+    CREATE TABLE responses (
+      id INTEGER PRIMARY KEY,
+      question_id INTEGER NOT NULL REFERENCES questions (id),
+      department TEXT NOT NULL,
+      text TEXT NOT NULL
+    ) STRICT;
+    PRAGMA user_version = 4`);
+    for (const q of sampleQuestions) {
+      const to = JSON.stringify(q.to);
+      const { lastInsertRowid } = db
+        .prepare("INSERT INTO questions (from_department, to_department, question, status) VALUES (?, ?, ?, ?)")
+        .run(JSON.stringify(q.from), to, JSON.stringify(q.question), q.status ?? "open");
+      if (q.response)
+        db.prepare("INSERT INTO responses (question_id, department, text) VALUES (?, ?, ?)").run(
+          lastInsertRowid,
+          to,
+          JSON.stringify(q.response),
+        );
+    }
+  }
   if (user_version === 0) {
     for (const [slot, m] of Object.entries(sampleMeetings))
       insert(db, { slot: slot as SlotId, urgent: false, ...m });
@@ -40,7 +70,7 @@ function open() {
   return db;
 }
 
-const getDb = () => (store.meetingsDb ??= open());
+export const getDb = () => (store.meetingsDb ??= open());
 
 function insert(db: DatabaseSync, m: MeetingInput) {
   db.prepare("INSERT INTO meetings (id, slot, name, department, meet_with, request, urgent) VALUES (?, ?, ?, ?, ?, ?, ?)").run(

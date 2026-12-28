@@ -1,0 +1,33 @@
+.title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.empty {
+  color: var(--muted);
+}
+
+.list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--page);
+  overflow-wrap: anywhere;
+}
+
+.department {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.text {
+  white-space: pre-wrap;
+}

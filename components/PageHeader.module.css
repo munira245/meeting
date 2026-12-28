@@ -1,9 +1,10 @@
-.header {
+.bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px 16px;
+  margin-bottom: 20px;
 }
 
 .title {

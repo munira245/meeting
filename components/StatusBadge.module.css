@@ -1,0 +1,21 @@
+.badge {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.open {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.meeting {
+  background: var(--mark);
+}
+
+.done {
+  background: #dcefe3;
+  color: #14532d;
+}
