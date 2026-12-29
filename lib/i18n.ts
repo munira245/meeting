@@ -125,6 +125,7 @@ export const text = {
   askTo: { en: "Department to ask", ar: "القسم الموجّه إليه السؤال" },
   question: { en: "Question", ar: "السؤال" },
   questions: { en: "Questions", ar: "الأسئلة" },
+  bookPrompt: { en: "No question to ask? Book a meeting right away.", ar: "ليس لديك سؤال؟ احجز اجتماعًا مباشرة." },
   noQuestions: { en: "No questions yet. Ask the first one.", ar: "لا توجد أسئلة بعد. اطرح أول سؤال." },
   sendQuestion: { en: "Send question", ar: "أرسل السؤال" },
   from: { en: "From:", ar: "من:" },

@@ -6,6 +6,7 @@ import type { QuestionInput } from "@/lib/questions";
 import { useDepartments } from "@/lib/useDepartments";
 import { useMeetings } from "@/lib/useMeetings";
 import { useQuestions } from "@/lib/useQuestions";
+import { BookPrompt } from "./BookPrompt";
 import { useLanguage } from "./LanguageProvider";
 import { LoadStatus } from "./LoadStatus";
 import { PageHeader } from "./PageHeader";
@@ -33,6 +34,7 @@ export function QuestionsScreen() {
     <main className={styles.screen}>
       <ReminderWatcher meetings={meetings ?? {}} />
       <PageHeader title="questionsTitle" intro="questionsIntro" />
+      <BookPrompt />
       {(!ready || failed) && <LoadStatus failed={failed || departments.failed} />}
       <div className={styles.content}>
         <div className={styles.side}>
