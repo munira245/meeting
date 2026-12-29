@@ -1,30 +1,40 @@
+"use client";
+
 import type { RefObject } from "react";
-import { DEPARTMENT_MAX } from "@/lib/schedule";
+import { useDepartments } from "@/lib/useDepartments";
 import { Field } from "./Field";
+import { useLanguage } from "./LanguageProvider";
 
 type Props = {
   label: string;
   error?: string;
-  value: string;
-  inputRef: RefObject<HTMLInputElement | null>;
+  /** null until a department is chosen. */
+  value: number | null;
+  inputRef: RefObject<HTMLSelectElement | null>;
   autoFocus?: boolean;
-  onChange: (value: string) => void;
+  onChange: (value: number | null) => void;
 };
 
 export function DepartmentField({ label, error, value, inputRef, autoFocus, onChange }: Props) {
+  const { lang, t } = useLanguage();
+  const { departments } = useDepartments();
   return (
     <Field label={label} error={error}>
       {(control) => (
-        <input
+        <select
           {...control}
           ref={inputRef}
-          dir={value ? "auto" : undefined}
-          autoComplete="off"
           autoFocus={autoFocus}
-          maxLength={DEPARTMENT_MAX}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
+          value={value ?? ""}
+          onChange={(e) => onChange(Number(e.target.value) || null)}
+        >
+          <option value="">{t("chooseDepartment")}</option>
+          {departments?.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name[lang]}
+            </option>
+          ))}
+        </select>
       )}
     </Field>
   );

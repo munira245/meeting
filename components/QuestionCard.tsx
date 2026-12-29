@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import type { TextKey } from "@/lib/i18n";
 import type { Question, QuestionChange } from "@/lib/questions";
-import { localize } from "@/lib/schedule";
+import { formatDate } from "@/lib/dates";
+import type { SaveResult } from "@/lib/remoteStore";
+import { formatHour, parseSlot, venues, type SlotId } from "@/lib/schedule";
+import { useDepartments } from "@/lib/useDepartments";
 import { Button } from "./Button";
 import { useLanguage } from "./LanguageProvider";
 import { ResponseForm } from "./ResponseForm";
@@ -16,37 +19,47 @@ import styles from "./QuestionCard.module.css";
 
 type Props = {
   question: Question;
-  onChange: (change: QuestionChange) => void;
+  busy: boolean;
+  onChange: (change: QuestionChange) => Promise<SaveResult>;
 };
 
-export function QuestionCard({ question, onChange }: Props) {
+export function QuestionCard({ question, busy, onChange }: Props) {
   const { lang, t } = useLanguage();
+  const { nameOf } = useDepartments();
   const [transferring, setTransferring] = useState(false);
   const [message, setMessage] = useState<TextKey | null>(null);
-  const { from, to, movedFrom, status, responses } = question;
+  const { from, to, movedFrom, status, responses, meeting } = question;
   const titleId = `question-${question.id}`;
 
-  function save(change: QuestionChange, saved: TextKey | null) {
-    onChange(change);
-    setMessage(saved);
-    if (change.action !== "respond") setTransferring(false);
+  async function save(change: QuestionChange, saved: TextKey | null) {
+    const result = await onChange(change);
+    const ok = result === "ok";
+    setMessage(ok ? saved : result === "missing" ? "questionMoved" : "saveFailed");
+    if (ok && change.action !== "respond") setTransferring(false);
+    return ok;
   }
 
-  const setStatus = (next: Question["status"]) => save({ action: "status", status: next }, null);
+  const describe = (slot: SlotId) => {
+    const { venue, date, hour } = parseSlot(slot);
+    const place = venues.find((v) => v.id === venue)?.label[lang];
+    return `${place}, ${formatDate(date, lang)}, ${formatHour(hour, lang)}`;
+  };
+
+  const setStatus = (next: Question["status"]) => void save({ action: "status", status: next }, null);
 
   return (
     <article className={styles.card} aria-labelledby={titleId}>
       <div className={styles.top}>
         <p className={styles.departments}>
           <span>
-            {t("from")} <bdi>{localize(from, lang)}</bdi>
+            {t("from")} <bdi>{nameOf(from, lang)}</bdi>
           </span>
           <span>
-            {t("to")} <bdi>{localize(to, lang)}</bdi>
+            {t("to")} <bdi>{nameOf(to, lang)}</bdi>
           </span>
           {movedFrom && (
             <span>
-              {t("movedFrom")} <bdi>{localize(movedFrom, lang)}</bdi>
+              {t("movedFrom")} <bdi>{nameOf(movedFrom, lang)}</bdi>
             </span>
           )}
         </p>
@@ -54,27 +67,33 @@ export function QuestionCard({ question, onChange }: Props) {
       </div>
 
       <h3 id={titleId} className={styles.question}>
-        <bdi>{localize(question.question, lang)}</bdi>
+        <bdi>{question.question}</bdi>
       </h3>
+
+      {meeting && (
+        <p>
+          {t("meetingBooked")} <strong>{describe(meeting)}</strong>
+        </p>
+      )}
 
       <ResponseList responses={responses} />
       {status !== "done" && (
-        <ResponseForm onSend={(text) => save({ action: "respond", text }, "responseSent")} />
+        <ResponseForm busy={busy} onSend={(text) => save({ action: "respond", text }, "responseSent")} />
       )}
 
       <div className={styles.actions}>
         {status === "done" ? (
-          <Button variant="plain" onClick={() => setStatus("open")}>
+          <Button variant="plain" disabled={busy} onClick={() => setStatus("open")}>
             {t("reopen")}
           </Button>
         ) : (
           <>
-            <Button variant="plain" onClick={() => setStatus("done")}>
+            <Button variant="plain" disabled={busy} onClick={() => setStatus("done")}>
               {t("done")}
             </Button>
             <Button
               variant="plain"
-             
+              disabled={busy}
               onClick={() => setStatus(status === "meeting" ? "open" : "meeting")}
             >
               {t(status === "meeting" ? "meetingNotRequired" : "meetingRequired")}
@@ -82,13 +101,13 @@ export function QuestionCard({ question, onChange }: Props) {
             <Button
               variant="plain"
               aria-expanded={transferring}
-             
+              disabled={busy}
               onClick={() => setTransferring(!transferring)}
             >
               {t("transfer")}
             </Button>
-            {status === "meeting" && (
-              <Link href="/schedule" className={styles.book}>
+            {status === "meeting" && !meeting && (
+              <Link href={`/schedule?question=${question.id}`} className={styles.book}>
                 {t("newMeeting")}
               </Link>
             )}
@@ -98,10 +117,11 @@ export function QuestionCard({ question, onChange }: Props) {
       {transferring && status !== "done" && (
         <TransferForm
           current={to}
-          onTransfer={(next) => save({ action: "transfer", to: next }, "transferred")}
+          busy={busy}
+          onTransfer={(next) => void save({ action: "transfer", to: next }, "transferred")}
         />
       )}
-      <StatusMessage message={message} />
+      <StatusMessage message={message} busy={busy} />
     </article>
   );
 }

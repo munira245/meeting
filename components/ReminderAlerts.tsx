@@ -1,6 +1,6 @@
 "use client";
 
-import { formatHour, localize, parseSlot, venues } from "@/lib/schedule";
+import { formatHour, parseSlot, venues } from "@/lib/schedule";
 import type { DueMeeting } from "@/lib/useReminders";
 import { BellIcon } from "./BellIcon";
 import { Button } from "./Button";
@@ -23,7 +23,7 @@ export function ReminderAlerts({ due, onDismiss }: Props) {
               <span>
                 {formatHour(hour, lang)} · {venues.find((v) => v.id === venue)?.label[lang]}
               </span>
-              <bdi>{localize(meeting.request, lang)}</bdi>
+              <bdi>{meeting.request}</bdi>
             </p>
             <Button variant="plain" onClick={() => onDismiss(meeting.id)}>
               {t("dismiss")}

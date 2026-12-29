@@ -2,18 +2,19 @@
 
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import {
-  days, DEPARTMENT_MAX, formatHour, hours, NAME_MAX, parseSlot, REQUEST_MAX, slotId, slotStart, venues,
+  days, formatHour, hours, NAME_MAX, parseSlot, REQUEST_MAX, slotId, slotStart, venues,
   type Hour, type Meeting, type Meetings, type SlotId, type VenueId,
 } from "@/lib/schedule";
 import { addDays, formatDate, weekday, weekStart } from "@/lib/dates";
 import { Button } from "./Button";
 import { DayCard } from "./DayCard";
+import { DepartmentField } from "./DepartmentField";
 import { Field } from "./Field";
 import { useLanguage } from "./LanguageProvider";
 import { RemindButton } from "./RemindButton";
 import styles from "./RequestForm.module.css";
 
-export type Draft = { slot: SlotId; name: string; department: string; meetWith: string; request: string; remind: boolean };
+export type Draft = { slot: SlotId; name: string; department: number | null; meetWith: number | null; request: string; remind: boolean };
 
 type Props = {
   draft: Draft;
@@ -22,6 +23,9 @@ type Props = {
   now: number;
   /** The dates people can choose. */
   dates: string[];
+  busy: boolean;
+  /** The question this meeting is about. */
+  about: string | null;
   remind: boolean;
   canNotify: boolean;
   nameRef: RefObject<HTMLInputElement | null>;
@@ -33,13 +37,13 @@ type Props = {
 };
 
 export function RequestForm({
-  draft, editing, meetings, now, dates, remind, canNotify, nameRef, onChange, onRemind, onSave, onRemove, onCancel,
+  draft, editing, meetings, now, dates, busy, about, remind, canNotify, nameRef, onChange, onRemind, onSave, onRemove, onCancel,
 }: Props) {
   const { lang, t } = useLanguage();
   const [checked, setChecked] = useState(false);
   const timeRef = useRef<HTMLSelectElement>(null);
-  const departmentRef = useRef<HTMLInputElement>(null);
-  const meetWithRef = useRef<HTMLInputElement>(null);
+  const departmentRef = useRef<HTMLSelectElement>(null);
+  const meetWithRef = useRef<HTMLSelectElement>(null);
   const requestRef = useRef<HTMLTextAreaElement>(null);
 
   const { venue, date, hour } = parseSlot(draft.slot);
@@ -59,8 +63,8 @@ export function RequestForm({
     setDate(dates.includes(same) ? same : (dates.find((d) => weekday(d) === index) ?? same));
   }
   const noName = !draft.name.trim();
-  const noDepartment = !draft.department.trim();
-  const noMeetWith = !draft.meetWith.trim();
+  const noDepartment = draft.department === null;
+  const noMeetWith = draft.meetWith === null;
   const noRequest = !draft.request.trim();
 
   const urgent = editing?.urgent ?? false;
@@ -71,6 +75,7 @@ export function RequestForm({
   }
 
   function trySave(asUrgent: boolean) {
+    if (busy) return;
     const invalid = badTime || noName || noDepartment || noMeetWith || noRequest;
     setChecked(invalid);
     if (!invalid) return onSave(asUrgent);
@@ -91,6 +96,12 @@ export function RequestForm({
       <h2 id="form-title" className={styles.title}>
         {t(editing ? "editMeeting" : "newMeeting")}
       </h2>
+
+      {about && (
+        <p className={styles.about}>
+          {t("aboutQuestion")} <bdi>{about}</bdi>
+        </p>
+      )}
 
       <div className={styles.row}>
         <Field label={t("venue")}>
@@ -184,33 +195,21 @@ export function RequestForm({
         )}
       </Field>
 
-      <Field label={t("department")} error={checked && noDepartment ? t("departmentMissing") : undefined}>
-        {(control) => (
-          <input
-            {...control}
-            ref={departmentRef}
-            dir="auto"
-            autoComplete="off"
-            maxLength={DEPARTMENT_MAX}
-            value={draft.department}
-            onChange={(e) => onChange({ ...draft, department: e.target.value })}
-          />
-        )}
-      </Field>
+      <DepartmentField
+        label={t("department")}
+        error={checked && noDepartment ? t("departmentMissing") : undefined}
+        value={draft.department}
+        inputRef={departmentRef}
+        onChange={(department) => onChange({ ...draft, department })}
+      />
 
-      <Field label={t("meetWith")} error={checked && noMeetWith ? t("meetWithMissing") : undefined}>
-        {(control) => (
-          <input
-            {...control}
-            ref={meetWithRef}
-            dir="auto"
-            autoComplete="off"
-            maxLength={DEPARTMENT_MAX}
-            value={draft.meetWith}
-            onChange={(e) => onChange({ ...draft, meetWith: e.target.value })}
-          />
-        )}
-      </Field>
+      <DepartmentField
+        label={t("meetWith")}
+        error={checked && noMeetWith ? t("meetWithMissing") : undefined}
+        value={draft.meetWith}
+        inputRef={meetWithRef}
+        onChange={(meetWith) => onChange({ ...draft, meetWith })}
+      />
 
       <Field label={t("request")} error={checked && noRequest ? t("requestMissing") : undefined}>
         {(control) => (
@@ -229,21 +228,21 @@ export function RequestForm({
       <p className={styles.note}>{t("privacy")}</p>
 
       <div className={styles.actions}>
-        <Button type="submit">{t(editing ? "save" : "book")}</Button>
+        <Button type="submit" disabled={busy}>{t(editing ? "save" : "book")}</Button>
         {!editing && (
-          <Button variant="urgent" onClick={() => trySave(true)}>
+          <Button variant="urgent" disabled={busy} onClick={() => trySave(true)}>
             {t("bookUrgent")}
           </Button>
         )}
         {editing && (
           <>
-            <Button variant="plain" onClick={() => trySave(!urgent)}>
+            <Button variant="plain" disabled={busy} onClick={() => trySave(!urgent)}>
               {t(urgent ? "unmarkUrgent" : "markUrgent")}
             </Button>
             <Button variant="plain" onClick={onCancel}>
               {t("cancel")}
             </Button>
-            <Button variant="danger" onClick={onRemove}>
+            <Button variant="danger" disabled={busy} onClick={onRemove}>
               {t("remove")}
             </Button>
           </>

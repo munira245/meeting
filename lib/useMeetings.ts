@@ -1,60 +1,90 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { browserStore } from "./browserStore";
-import { datedSlot, sampleMeetings, type Meeting, type MeetingInput, type Meetings, type SlotId } from "./schedule";
+import { today, weekStart } from "./dates";
+import { remoteStore, useRemote, useSaving, type SaveResult } from "./remoteStore";
+import { parseSlot, slotId, type Hour, type MeetingInput, type Meetings, type VenueId } from "./schedule";
+import { rowsOf, supabase } from "./supabase";
 
-export type SaveResult = "ok" | "taken" | "missing";
+type Row = {
+  id: number;
+  venue: VenueId;
+  meeting_date: string;
+  start_hour: Hour;
+  name: string;
+  department_id: number;
+  meet_with_id: number;
+  request: string;
+  is_urgent: boolean;
+  question_id: number | null;
+};
 
-function samples() {
-  const now = Date.now();
+const store = remoteStore<Meetings>(async () => {
+  const rows = await rowsOf<Row>(
+    supabase
+      .from("meetings")
+      .select("id, venue, meeting_date, start_hour, name, department_id, meet_with_id, request, is_urgent, question_id")
+      .is("cancelled_at", null)
+      // The timetable starts at this week, so older meetings are not needed.
+      .gte("meeting_date", weekStart(today(Date.now()))),
+  );
   const meetings: Meetings = {};
-  for (const [slot, m] of Object.entries(sampleMeetings))
-    meetings[datedSlot(slot, now)] = { ...m, id: `sample-${slot}`, urgent: false };
+  for (const row of rows)
+    meetings[slotId(row.venue, row.meeting_date, row.start_hour)] = {
+      id: String(row.id),
+      name: row.name,
+      department: row.department_id,
+      meetWith: row.meet_with_id,
+      request: row.request,
+      urgent: row.is_urgent,
+      questionId: row.question_id,
+    };
   return meetings;
+}, 5000);
+
+type Answer = { result: SaveResult; id?: string };
+
+async function answerOf(query: PromiseLike<{ data: { id: number }[] | null; error: { code: string } | null }>) {
+  const { data, error } = await query;
+  // 23505: the database already has a meeting at this venue, date and time.
+  if (error) return { result: error.code === "23505" ? "taken" : "failed" } satisfies Answer as Answer;
+  return (data?.length ? { result: "ok", id: String(data[0].id) } : { result: "missing" }) as Answer;
 }
 
-const store = browserStore<Meetings>("meetings", samples, {});
-
-const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-const find = (meetings: Meetings, id: string) =>
-  (Object.keys(meetings) as SlotId[]).find((slot) => meetings[slot]?.id === id);
-
-/** Books the slot. One venue, date and time never holds two meetings. */
-function add({ slot, ...meeting }: MeetingInput): { result: SaveResult; meeting?: Meeting } {
-  if (store.latest()[slot]) return { result: "taken" };
-  const saved = { ...meeting, id: newId() };
-  store.update((meetings) => ({ ...meetings, [slot]: saved }));
-  return { result: "ok", meeting: saved };
+function toRow(m: MeetingInput) {
+  const { venue, date, hour } = parseSlot(m.slot);
+  return {
+    venue,
+    meeting_date: date,
+    start_hour: hour,
+    name: m.name.trim(),
+    department_id: m.department,
+    meet_with_id: m.meetWith,
+    request: m.request.trim(),
+    is_urgent: m.urgent,
+  };
 }
 
-function update(id: string, { slot, ...meeting }: MeetingInput): { result: SaveResult; meeting?: Meeting } {
-  const meetings = store.latest();
-  const old = find(meetings, id);
-  if (!old) return { result: "missing" };
-  if (slot !== old && meetings[slot]) return { result: "taken" };
-  const saved = { ...meeting, id };
-  store.update((all) => {
-    const next = { ...all };
-    delete next[old];
-    next[slot] = saved;
-    return next;
-  });
-  return { result: "ok", meeting: saved };
-}
-
-function remove(id: string): { result: SaveResult } {
-  const slot = find(store.latest(), id);
-  if (!slot) return { result: "missing" };
-  store.update((meetings) => {
-    const next = { ...meetings };
-    delete next[slot];
-    return next;
-  });
-  return { result: "ok" };
-}
+const table = () => supabase.from("meetings");
 
 export function useMeetings() {
-  const meetings = useSyncExternalStore(store.subscribe, store.read, store.readOnServer);
-  return { meetings, add, update, remove };
+  const { data, failed } = useRemote(store);
+  const { busy, save } = useSaving(store);
+  return {
+    meetings: data,
+    failed,
+    busy,
+    add: (m: MeetingInput) =>
+      save<Answer>(() => answerOf(table().insert({ ...toRow(m), question_id: m.questionId }).select("id"))),
+    update: (id: string, m: MeetingInput) =>
+      save<Answer>(() => answerOf(table().update(toRow(m)).eq("id", id).is("cancelled_at", null).select("id"))),
+    /** The meeting stays saved as cancelled, and its time becomes free. */
+    cancel: (id: string) =>
+      save<Answer>(() =>
+        answerOf(
+          table().update({ cancelled_at: new Date().toISOString() }).eq("id", id).is("cancelled_at", null).select("id"),
+        ),
+      ),
+    restore: (id: string) =>
+      save<Answer>(() => answerOf(table().update({ cancelled_at: null }).eq("id", id).select("id"))),
+  };
 }

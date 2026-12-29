@@ -1,5 +1,5 @@
-import { addDays, isRealDate, startOf, today, weekday, weekStart } from "./dates";
-import type { Lang, Localized } from "./i18n";
+import { addDays, startOf, today, weekday, weekStart } from "./dates";
+import type { Lang } from "./i18n";
 import { toArabicDigits } from "./numbers";
 
 export const venues = [
@@ -21,36 +21,26 @@ export const hours = [8, 9, 10, 11, 12, 13, 14] as const;
 export type VenueId = (typeof venues)[number]["id"];
 export type Hour = (typeof hours)[number];
 export type SlotId = `${VenueId}-${string}-${Hour}`;
-type MeetingText = {
-  name: string | Localized;
-  department: string | Localized;
+/** Departments are saved by their id. */
+type MeetingDetails = {
+  name: string;
+  department: number;
   /** The department they want to meet. */
-  meetWith: string | Localized;
-  request: string | Localized;
+  meetWith: number;
+  request: string;
+  urgent: boolean;
+  /** The department question this meeting is about, if there is one. */
+  questionId: number | null;
 };
-export type Meeting = MeetingText & { id: string; urgent: boolean };
-export type MeetingInput = MeetingText & { slot: SlotId; urgent: boolean };
+export type Meeting = MeetingDetails & { id: string };
+export type MeetingInput = MeetingDetails & { slot: SlotId };
 export type Meetings = Partial<Record<SlotId, Meeting>>;
 
 export const slotId = (venue: VenueId, date: string, hour: Hour): SlotId =>
   `${venue}-${date}-${hour}`;
 
 export const NAME_MAX = 60;
-export const DEPARTMENT_MAX = 60;
 export const REQUEST_MAX = 300;
-
-/** Checks for a known venue and hour, on a real date from Sunday to Thursday. */
-export function isSlotId(value: unknown): value is SlotId {
-  if (typeof value !== "string") return false;
-  const { venue, date, hour } = parseSlot(value as SlotId);
-  return (
-    isRealDate(date) &&
-    weekday(date) < days.length &&
-    venues.some((v) => v.id === venue) &&
-    hours.some((h) => h === hour) &&
-    slotId(venue, date, hour) === value
-  );
-}
 
 export function parseSlot(slot: SlotId): { venue: VenueId; date: string; hour: Hour } {
   const parts = slot.split("-");
@@ -82,9 +72,6 @@ export function firstFreeSlot(meetings: Meetings, venue: VenueId, now: number): 
   return slotId(venue, dates[0], hours[0]);
 }
 
-export const localize = (value: string | Localized, lang: Lang) =>
-  typeof value === "string" ? value : value[lang];
-
 /** Turns a 24-hour time such as "14:38" into the way people read it. */
 export function formatClock(time: string, lang: Lang) {
   const [hours, minutes] = time.split(":");
@@ -95,53 +82,3 @@ export function formatClock(time: string, lang: Lang) {
 }
 
 export const formatHour = (hour: number, lang: Lang) => formatClock(`${hour}:00`, lang);
-
-/** Gives a slot saved only by weekday, such as "gold-sun-9", its next real date. */
-export function datedSlot(weekly: string, now: number): SlotId {
-  const [venue, day, hour] = weekly.split("-");
-  const index = days.findIndex((d) => d.id === day);
-  const slots = bookableDates(now)
-    .filter((date) => weekday(date) === index)
-    .map((date) => slotId(venue as VenueId, date, Number(hour) as Hour));
-  return slots.find((slot) => slotStart(slot) > now) ?? slots[0];
-}
-
-// Made-up data only.
-export const sampleMeetings: Record<string, MeetingText> = {
-  "gold-sun-9": {
-    name: { en: "Guest Falcon", ar: "الضيف صقر" },
-    department: { en: "Events", ar: "الفعاليات" },
-    meetWith: { en: "Marketing", ar: "التسويق" },
-    request: { en: "Plan the spring workshop", ar: "التخطيط لورشة الربيع" },
-  },
-  "diamond-mon-8": {
-    name: { en: "Guest Pearl", ar: "الضيفة لؤلؤة" },
-    department: { en: "Design", ar: "التصميم" },
-    meetWith: { en: "Projects", ar: "المشاريع" },
-    request: { en: "Review the first design draft", ar: "مراجعة مسودة التصميم الأولى" },
-  },
-  "gold-mon-11": {
-    name: { en: "Guest Palm", ar: "الضيف نخلة" },
-    department: { en: "Facilities", ar: "المرافق" },
-    meetWith: { en: "Reception", ar: "الاستقبال" },
-    request: { en: "Ask for a larger room", ar: "طلب قاعة أكبر" },
-  },
-  "silver-tue-10": {
-    name: { en: "Guest Breeze", ar: "الضيفة نسمة" },
-    department: { en: "Training", ar: "التدريب" },
-    meetWith: { en: "Human Resources", ar: "الموارد البشرية" },
-    request: { en: "Go over the training plan", ar: "مناقشة خطة التدريب" },
-  },
-  "diamond-wed-13": {
-    name: { en: "Guest Comet", ar: "الضيف مذنّب" },
-    department: { en: "Projects", ar: "المشاريع" },
-    meetWith: { en: "Technology", ar: "التقنية" },
-    request: { en: "Get help with a project", ar: "طلب مساعدة في مشروع" },
-  },
-  "silver-thu-9": {
-    name: { en: "Guest Coral", ar: "الضيفة مرجانة" },
-    department: { en: "Planning", ar: "التخطيط" },
-    meetWith: { en: "Finance", ar: "المالية" },
-    request: { en: "Weekly catch-up", ar: "متابعة أسبوعية" },
-  },
-};

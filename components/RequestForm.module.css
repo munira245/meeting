@@ -11,6 +11,14 @@
   font-size: 1.25rem;
 }
 
+.about {
+  overflow-wrap: anywhere;
+}
+
+.about bdi {
+  font-weight: 500;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;

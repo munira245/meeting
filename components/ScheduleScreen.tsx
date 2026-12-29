@@ -1,16 +1,20 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Localized, TextKey } from "@/lib/i18n";
+import type { TextKey } from "@/lib/i18n";
 import {
-  bookableDates, firstFreeSlot, localize, parseSlot, slotId, venues,
-  type Meeting, type MeetingInput, type SlotId, type VenueId,
+  bookableDates, firstFreeSlot, REQUEST_MAX, parseSlot, slotId, venues,
+  type Meeting, type MeetingInput, type Meetings, type SlotId, type VenueId,
 } from "@/lib/schedule";
 import { today, weekStart } from "@/lib/dates";
-import { useMeetings, type SaveResult } from "@/lib/useMeetings";
+import type { Question } from "@/lib/questions";
+import type { SaveResult } from "@/lib/remoteStore";
+import { useDepartments } from "@/lib/useDepartments";
+import { useMeetings } from "@/lib/useMeetings";
 import { useNow } from "@/lib/useNow";
+import { useQuestions } from "@/lib/useQuestions";
 import { useReminders } from "@/lib/useReminders";
-import { useLanguage } from "./LanguageProvider";
+import { LoadStatus } from "./LoadStatus";
 import { PageHeader } from "./PageHeader";
 import { ReminderWatcher } from "./ReminderWatcher";
 import { RequestForm, type Draft } from "./RequestForm";
@@ -19,20 +23,37 @@ import { Terms } from "./Terms";
 import { Timetable } from "./Timetable";
 import styles from "./ScheduleScreen.module.css";
 
-type Notice = { message: TextKey; undo?: MeetingInput; remind?: boolean };
+type Notice = { message: TextKey; undo?: { id: string; slot: SlotId; remind: boolean } };
 
 const problems = {
   taken: "slotTaken",
   missing: "meetingGone",
+  failed: "saveFailed",
 } satisfies Record<Exclude<SaveResult, "ok">, TextKey>;
 
-const emptyDraft = (slot: SlotId): Draft => ({ slot, name: "", department: "", meetWith: "", request: "", remind: false });
+// A meeting about a question starts with what the question already says.
+const newDraft = (slot: SlotId, about?: Question): Draft => ({
+  slot,
+  name: "",
+  department: about?.from ?? null,
+  meetWith: about?.to ?? null,
+  request: about?.question.slice(0, REQUEST_MAX) ?? "",
+  remind: false,
+});
 
-export function ScheduleScreen({ initialNow }: { initialNow: number }) {
-  const { lang } = useLanguage();
+const noMeetings: Meetings = {};
+
+type Props = { initialNow: number; questionId: number | null };
+
+export function ScheduleScreen({ initialNow, questionId }: Props) {
   const now = useNow(initialNow);
   const dates = bookableDates(now);
-  const { meetings, add, update, remove } = useMeetings();
+  const { meetings: loaded, failed, busy, add, update, cancel, restore } = useMeetings();
+  const meetings = loaded ?? noMeetings;
+  const { questions, failed: questionsFailed } = useQuestions();
+  const departments = useDepartments();
+  const ready = loaded !== null && questions !== null && departments.departments !== null;
+  const loadFailed = failed || questionsFailed || departments.failed;
   const reminders = useReminders();
   // null means "nothing picked yet": the form then offers the first free time.
   const [picked, setPicked] = useState<Draft | null>(null);
@@ -42,9 +63,13 @@ export function ScheduleScreen({ initialNow }: { initialNow: number }) {
   const [viewed, setViewed] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [formVersion, setFormVersion] = useState(0);
+  const [linkUsed, setLinkUsed] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
 
-  const draft = picked ?? emptyDraft(firstFreeSlot(meetings, venue, now));
+  const linked = linkUsed ? undefined : questions?.find((q) => q.id === questionId);
+  const about = editing ? questions?.find((q) => q.id === editing.questionId) : linked;
+
+  const draft = picked ?? newDraft(firstFreeSlot(meetings, venue, now), linked);
   const activeDate = viewed ?? parseSlot(draft.slot).date;
 
   function changeDraft(next: Draft) {
@@ -73,16 +98,16 @@ export function ScheduleScreen({ initialNow }: { initialNow: number }) {
     if (meeting) {
       changeDraft({
         slot,
-        name: localize(meeting.name, lang),
-        department: localize(meeting.department, lang),
-        meetWith: localize(meeting.meetWith, lang),
-        request: localize(meeting.request, lang),
+        name: meeting.name,
+        department: meeting.department,
+        meetWith: meeting.meetWith,
+        request: meeting.request,
         remind: false,
       });
       setEditing(meeting);
     } else {
       // Keep what was typed, unless it belongs to an existing meeting.
-      changeDraft(editing ? emptyDraft(slot) : { ...draft, slot });
+      changeDraft(editing ? newDraft(slot, linked) : { ...draft, slot });
       setEditing(null);
     }
     nameRef.current?.focus();
@@ -118,81 +143,81 @@ export function ScheduleScreen({ initialNow }: { initialNow: number }) {
   const slotOf = (id: string) =>
     (Object.keys(meetings) as SlotId[]).find((s) => meetings[s]?.id === id);
 
-  function save(urgent: boolean) {
-    // Text that was not changed keeps both of its translations.
-    const merge = (value: string, old?: string | Localized) =>
-      old && localize(old, lang) === value ? old : value.trim();
-    const input: MeetingInput = {
-      slot: draft.slot,
-      name: merge(draft.name, editing?.name),
-      department: merge(draft.department, editing?.department),
-      meetWith: merge(draft.meetWith, editing?.meetWith),
-      request: merge(draft.request, editing?.request),
-      urgent,
-    };
-    const answer = editing ? update(editing.id, input) : add(input);
+  async function save(urgent: boolean) {
+    const { slot, name, department, meetWith, request } = draft;
+    if (department === null || meetWith === null) return;
+    const questionId = about?.id ?? null;
+    const input: MeetingInput = { slot, name, department, meetWith, request, urgent, questionId };
+    const answer = await (editing ? update(editing.id, input) : add(input));
     if (answer.result !== "ok") return showProblem(answer.result);
-    if (answer.meeting && remind) reminders.set(answer.meeting.id, input.slot);
+    if (answer.id && remind) reminders.set(answer.id, slot);
+    if (!editing) setLinkUsed(true);
     resetForm({ message: editing ? "savedDone" : urgent ? "urgentDone" : "bookedDone" });
   }
 
-  function removeEditing() {
+  async function removeEditing() {
     if (!editing) return;
     const slot = slotOf(editing.id);
-    const { name, department, meetWith, request, urgent } = editing;
-    const { result } = remove(editing.id);
+    const { id } = editing;
+    const { result } = await cancel(id);
     if (result !== "ok") return showProblem(result);
-    reminders.clear(editing.id);
-    resetForm({ message: "removedDone", undo: slot && { slot, name, department, meetWith, request, urgent }, remind });
+    reminders.clear(id);
+    resetForm({ message: "removedDone", undo: slot && { id, slot, remind } });
   }
 
-  function undo() {
+  async function undo() {
     if (!notice?.undo) return;
-    const { result, meeting } = add(notice.undo);
+    const { id, slot, remind } = notice.undo;
+    const { result } = await restore(id);
     if (result === "ok") {
-      if (meeting && notice.remind) reminders.set(meeting.id, notice.undo.slot);
+      if (remind) reminders.set(id, slot);
       setNotice(null);
-    } else setNotice({ message: "undoTaken" });
+    } else setNotice({ message: result === "taken" ? "undoTaken" : "saveFailed" });
   }
 
   return (
     <main className={styles.screen}>
       <ReminderWatcher meetings={meetings} />
       <PageHeader title="title" intro="intro" />
-      <div className={styles.content}>
-        <Timetable
-          meetings={meetings}
-          selected={draft.slot}
-          venue={venue}
-          activeDate={activeDate}
-          now={now}
-          firstWeek={weekStart(today(now))}
-          lastWeek={weekStart(dates[dates.length - 1])}
-          onVenueChange={changeVenue}
-          onDateChange={setViewed}
-          hasReminder={reminders.has}
-          onSelect={selectSlot}
-        />
-        <aside className={styles.side}>
-          <StatusMessage message={notice?.message ?? null} onUndo={notice?.undo && undo} />
-          <RequestForm
-            key={formVersion}
-            draft={draft}
-            editing={editing}
+      {(!ready || loadFailed) && <LoadStatus failed={loadFailed} />}
+      {ready && (
+        <div className={styles.content}>
+          <Timetable
             meetings={meetings}
+            selected={draft.slot}
+            venue={venue}
+            activeDate={activeDate}
             now={now}
-            dates={dates}
-            remind={remind}
-            canNotify={reminders.canNotify}
-            nameRef={nameRef}
-            onChange={changeDraft}
-            onRemind={toggleRemind}
-            onSave={save}
-            onRemove={removeEditing}
-            onCancel={() => resetForm()}
+            firstWeek={weekStart(today(now))}
+            lastWeek={weekStart(dates[dates.length - 1])}
+            onVenueChange={changeVenue}
+            onDateChange={setViewed}
+            hasReminder={reminders.has}
+            onSelect={selectSlot}
           />
-        </aside>
-      </div>
+          <aside className={styles.side}>
+            <StatusMessage message={notice?.message ?? null} busy={busy} onUndo={notice?.undo && undo} />
+            <RequestForm
+              key={formVersion}
+              draft={draft}
+              editing={editing}
+              meetings={meetings}
+              now={now}
+              dates={dates}
+              busy={busy}
+              about={about?.question ?? null}
+              remind={remind}
+              canNotify={reminders.canNotify}
+              nameRef={nameRef}
+              onChange={changeDraft}
+              onRemind={toggleRemind}
+              onSave={save}
+              onRemove={removeEditing}
+              onCancel={() => resetForm()}
+            />
+          </aside>
+        </div>
+      )}
       <Terms />
     </main>
   );

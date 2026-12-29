@@ -1,57 +1,92 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { browserStore } from "./browserStore";
-import { sampleQuestions, type Question, type QuestionChange, type QuestionInput } from "./questions";
+import type { Question, QuestionChange, QuestionInput, QuestionStatus } from "./questions";
+import { remoteStore, useRemote, useSaving, type SaveResult } from "./remoteStore";
+import { slotId, type Hour, type VenueId } from "./schedule";
+import { rowsOf, supabase } from "./supabase";
 
-// The newest question is first.
-const samples: Question[] = sampleQuestions
-  .map(({ response, status = "open", ...q }, i) => ({
-    ...q,
-    id: i + 1,
-    status,
-    movedFrom: null,
-    responses: response ? [{ id: 1, department: q.to, text: response }] : [],
-  }))
-  .reverse();
+type Row = {
+  id: number;
+  from_department_id: number;
+  to_department_id: number;
+  transferred_from_id: number | null;
+  question: string;
+  status: QuestionStatus;
+  responses: { id: number; department_id: number; response: string }[];
+  meetings: { venue: VenueId; meeting_date: string; start_hour: Hour; cancelled_at: string | null }[];
+};
 
-const store = browserStore<Question[]>("questions", () => samples, samples);
+const store = remoteStore<Question[]>(async () => {
+  const rows = await rowsOf<Row>(
+    supabase
+      .from("questions")
+      .select(
+        `id, from_department_id, to_department_id, transferred_from_id, question, status,
+         responses (id, department_id, response),
+         meetings (venue, meeting_date, start_hour, cancelled_at)`,
+      )
+      .order("id", { ascending: false })
+      .order("id", { referencedTable: "responses" })
+      .order("id", { referencedTable: "meetings", ascending: false }),
+  );
+  return rows.map((row) => {
+    const meeting = row.meetings.find((m) => !m.cancelled_at);
+    return {
+      id: row.id,
+      from: row.from_department_id,
+      to: row.to_department_id,
+      movedFrom: row.transferred_from_id,
+      question: row.question,
+      status: row.status,
+      responses: row.responses.map((r) => ({ id: r.id, department: r.department_id, text: r.response })),
+      meeting: meeting ? slotId(meeting.venue, meeting.meeting_date, meeting.start_hour) : null,
+    };
+  });
+}, 5000);
 
-const nextId = (items: { id: number }[]) => Math.max(0, ...items.map((item) => item.id)) + 1;
+async function insert(table: "questions" | "responses", row: object): Promise<{ result: SaveResult }> {
+  const { error } = await supabase.from(table).insert(row);
+  return { result: error ? "failed" : "ok" };
+}
 
-const ask = ({ from, to, question }: Record<keyof QuestionInput, string>) =>
-  store.update((questions) => [
-    {
-      id: nextId(questions),
-      from: from.trim(),
-      to: to.trim(),
-      question: question.trim(),
-      status: "open",
-      movedFrom: null,
-      responses: [],
-    },
-    ...questions,
-  ]);
+/** Changes the question only if the same department still has it. */
+async function edit(question: Question, values: object): Promise<{ result: SaveResult }> {
+  const { data, error } = await supabase
+    .from("questions")
+    .update(values)
+    .eq("id", question.id)
+    .eq("to_department_id", question.to)
+    .select("id");
+  return { result: error ? "failed" : data.length ? "ok" : "missing" };
+}
 
-function apply(question: Question, change: QuestionChange): Question {
+function apply(question: Question, change: QuestionChange) {
   switch (change.action) {
-    case "respond": {
-      // The response comes from the department that has the question now.
-      const response = { id: nextId(question.responses), department: question.to, text: change.text.trim() };
-      return { ...question, responses: [...question.responses, response] };
-    }
+    case "respond":
+      return insert("responses", {
+        question_id: question.id,
+        department_id: question.to,
+        response: change.text.trim(),
+      });
     case "status":
-      return { ...question, status: change.status };
+      return edit(question, { status: change.status });
     case "transfer":
       // The new department starts with an open question.
-      return { ...question, movedFrom: question.to, to: change.to.trim(), status: "open" };
+      return edit(question, { to_department_id: change.to, transferred_from_id: question.to, status: "open" });
   }
 }
 
-const change = (id: number, c: QuestionChange) =>
-  store.update((questions) => questions.map((q) => (q.id === id ? apply(q, c) : q)));
-
 export function useQuestions() {
-  const questions = useSyncExternalStore(store.subscribe, store.read, store.readOnServer);
-  return { questions, ask, change };
+  const { data, failed } = useRemote(store);
+  const { busy, save } = useSaving(store);
+  return {
+    questions: data,
+    failed,
+    busy,
+    ask: ({ from, to, question }: QuestionInput) =>
+      save(() =>
+        insert("questions", { from_department_id: from, to_department_id: to, question: question.trim() }),
+      ),
+    change: (question: Question, c: QuestionChange) => save(() => apply(question, c)),
+  };
 }

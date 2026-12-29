@@ -12,6 +12,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const currentTime = () => Date.now();
 
-export default function Page() {
-  return <ScheduleScreen initialNow={currentTime()} />;
+type Props = { searchParams: Promise<{ question?: string | string[] }> };
+
+export default async function Page({ searchParams }: Props) {
+  // Set when the person comes from a question that needs a meeting.
+  const questionId = Number((await searchParams).question) || null;
+  return <ScheduleScreen key={questionId} questionId={questionId} initialNow={currentTime()} />;
 }

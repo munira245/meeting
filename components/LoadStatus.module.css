@@ -1,0 +1,13 @@
+.loading {
+  margin-top: 24px;
+  color: var(--muted);
+}
+
+.failed {
+  margin-top: 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--danger);
+}

@@ -1,6 +1,7 @@
 "use client";
 
-import { localize, type Meeting } from "@/lib/schedule";
+import type { Meeting } from "@/lib/schedule";
+import { useDepartments } from "@/lib/useDepartments";
 import { BellIcon } from "./BellIcon";
 import { useLanguage } from "./LanguageProvider";
 import styles from "./SlotButton.module.css";
@@ -9,10 +10,11 @@ type Props = { when: string; meeting?: Meeting; selected: boolean; passed: boole
 
 export function SlotButton({ when, meeting, selected, passed, reminder, onSelect }: Props) {
   const { lang, t } = useLanguage();
-  const name = meeting && localize(meeting.name, lang);
-  const department = meeting && localize(meeting.department, lang);
-  const meetWith = meeting && localize(meeting.meetWith, lang);
-  const request = meeting && localize(meeting.request, lang);
+  const { nameOf } = useDepartments();
+  const name = meeting?.name;
+  const department = meeting && nameOf(meeting.department, lang);
+  const meetWith = meeting && nameOf(meeting.meetWith, lang);
+  const request = meeting?.request;
   return (
     <button
       type="button"
