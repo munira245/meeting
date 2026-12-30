@@ -16,13 +16,17 @@ type Row = {
   request: string;
   is_urgent: boolean;
   question_id: number | null;
+  confirmed_at: string | null;
 };
 
 const store = remoteStore<Meetings>(async () => {
   const rows = await rowsOf<Row>(
     supabase
       .from("meetings")
-      .select("id, venue, meeting_date, start_hour, name, department_id, meet_with_id, request, is_urgent, question_id")
+      .select(
+        `id, venue, meeting_date, start_hour, name, department_id, meet_with_id, request, is_urgent, question_id,
+         confirmed_at`,
+      )
       .is("cancelled_at", null)
       // The timetable starts at this week, so older meetings are not needed.
       .gte("meeting_date", weekStart(today(Date.now()))),
@@ -37,6 +41,7 @@ const store = remoteStore<Meetings>(async () => {
       request: row.request,
       urgent: row.is_urgent,
       questionId: row.question_id,
+      confirmed: row.confirmed_at !== null,
     };
   return meetings;
 }, 5000);
@@ -84,6 +89,12 @@ export function useMeetings() {
           table().update({ cancelled_at: new Date().toISOString() }).eq("id", id).is("cancelled_at", null).select("id"),
         ),
       ),
+    /** Only works for the manager. */
+    confirm: (id: string) =>
+      save<Answer>(async () => {
+        const { data, error } = await supabase.rpc("confirm_meeting", { meeting_id: Number(id) });
+        return { result: error ? "failed" : data ? "ok" : "missing" };
+      }),
     restore: (id: string) =>
       save<Answer>(() => answerOf(table().update({ cancelled_at: null }).eq("id", id).select("id"))),
   };

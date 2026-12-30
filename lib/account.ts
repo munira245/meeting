@@ -2,7 +2,7 @@ import type { AuthError } from "@supabase/supabase-js";
 import type { TextKey } from "./i18n";
 import { rowsOf, supabase } from "./supabase";
 
-export type Profile = { id: string; email: string; name: string; department: number; phone: string };
+export type Profile = { id: string; email: string; name: string; department: number; phone: string; manager: boolean };
 export type SignUpInput = { name: string; email: string; password: string; department: number; phone: string };
 
 export const PASSWORD_MIN = 8;
@@ -59,12 +59,12 @@ export async function signUp({ name, email, password, department, phone }: SignU
 }
 
 export async function loadProfile(id: string, email: string): Promise<Profile | null> {
-  const rows = await rowsOf<{ name: string; department_id: number; phone: string }>(
-    supabase.from("profiles").select("name, department_id, phone").eq("id", id),
+  const rows = await rowsOf<{ name: string; department_id: number; phone: string; is_manager: boolean }>(
+    supabase.from("profiles").select("name, department_id, phone, is_manager").eq("id", id),
   );
-  return rows.length
-    ? { id, email, name: rows[0].name, department: rows[0].department_id, phone: rows[0].phone }
-    : null;
+  if (!rows.length) return null;
+  const { name, department_id: department, phone, is_manager: manager } = rows[0];
+  return { id, email, name, department, phone, manager };
 }
 
 export async function saveProfile(id: string, name: string, phone: string) {

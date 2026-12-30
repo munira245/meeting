@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { formatDate } from "@/lib/dates";
-import { formatHour, parseSlot, venues, type Meeting, type SlotId } from "@/lib/schedule";
+import { describeSlot, type Meeting, type SlotId } from "@/lib/schedule";
 import { useDepartments } from "@/lib/useDepartments";
 import { Button } from "./Button";
 import { FixedField } from "./FixedField";
 import { useLanguage } from "./LanguageProvider";
 import styles from "./MeetingDetails.module.css";
 import { RemindButton } from "./RemindButton";
+import { StatusBadge } from "./StatusBadge";
 
 type Props = { meeting: Meeting; slot: SlotId; remind: boolean; onRemind: () => void; onClose: () => void };
 
@@ -17,8 +17,6 @@ export function MeetingDetails({ meeting, slot, remind, onRemind, onClose }: Pro
   const { lang, t } = useLanguage();
   const { nameOf } = useDepartments();
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const { venue, date, hour } = parseSlot(slot);
-  const place = venues.find((v) => v.id === venue)?.label[lang];
 
   useEffect(() => titleRef.current?.focus(), [meeting.id]);
 
@@ -28,7 +26,8 @@ export function MeetingDetails({ meeting, slot, remind, onRemind, onClose }: Pro
         {t("meetingDetails")}
       </h2>
       <p>
-        <strong>{`${place}, ${formatDate(date, lang)}, ${formatHour(hour, lang)}`}</strong>
+        <strong>{describeSlot(slot, lang)}</strong>{" "}
+        <StatusBadge status={meeting.confirmed ? "confirmed" : "waiting"} />
       </p>
       <FixedField label={t("name")} value={meeting.name} />
       <FixedField label={t("bookedBy")} value={nameOf(meeting.department, lang)} />

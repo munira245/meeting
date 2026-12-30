@@ -5,6 +5,7 @@ import { useDepartments } from "@/lib/useDepartments";
 import { BellIcon } from "./BellIcon";
 import { useLanguage } from "./LanguageProvider";
 import styles from "./SlotButton.module.css";
+import { StatusBadge } from "./StatusBadge";
 
 type Props = { when: string; meeting?: Meeting; selected: boolean; passed: boolean; reminder: boolean; onSelect: () => void };
 
@@ -20,13 +21,18 @@ export function SlotButton({ when, meeting, selected, passed, reminder, onSelect
       type="button"
       className={`${styles.slot} ${meeting ? styles.booked : styles.free}`}
       aria-pressed={selected}
-      aria-label={[when, ...(meeting ? [t("booked"), ...(meeting.urgent ? [t("urgent")] : []), name, department, ...(meetWith ? [`${t("with")} ${meetWith}`] : []), request, ...(reminder ? [t("reminderOn")] : [])] : [t(passed ? "passed" : "free")])].join(", ")}
+      aria-label={[when, ...(meeting ? [t("booked"), t(meeting.confirmed ? "confirmed" : "waiting"), ...(meeting.urgent ? [t("urgent")] : []), name, department, ...(meetWith ? [`${t("with")} ${meetWith}`] : []), request, ...(reminder ? [t("reminderOn")] : [])] : [t(passed ? "passed" : "free")])].join(", ")}
       disabled={passed && !meeting}
       onClick={onSelect}
     >
       {meeting ? (
         <>
           {meeting.urgent && <span className={styles.urgent}>{t("urgent")}</span>}
+          {!meeting.confirmed && (
+            <span className={styles.waiting}>
+              <StatusBadge status="waiting" />
+            </span>
+          )}
           <span className={styles.top}>
             <bdi className={styles.name}>{name}</bdi>
             {reminder && <BellIcon filled />}

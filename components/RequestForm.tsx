@@ -15,6 +15,7 @@ import { FixedField } from "./FixedField";
 import { useLanguage } from "./LanguageProvider";
 import { RemindButton } from "./RemindButton";
 import styles from "./RequestForm.module.css";
+import { StatusBadge } from "./StatusBadge";
 
 export type Draft = { slot: SlotId; name: string; meetWith: number | null; request: string; remind: boolean };
 
@@ -97,6 +98,12 @@ export function RequestForm({
       <h2 id="form-title" className={styles.title}>
         {t(editing ? "editMeeting" : "newMeeting")}
       </h2>
+
+      {editing && (
+        <p>
+          <StatusBadge status={editing.confirmed ? "confirmed" : "waiting"} />
+        </p>
+      )}
 
       {about && (
         <p className={styles.about}>
@@ -221,6 +228,7 @@ export function RequestForm({
       </Field>
 
       <p className={styles.note}>{t("privacy")}</p>
+      <p className={styles.note}>{t(editing ? "confirmAgainNote" : "confirmNote")}</p>
 
       <div className={styles.actions}>
         <Button type="submit" disabled={busy}>{t(editing ? "save" : "book")}</Button>

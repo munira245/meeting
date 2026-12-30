@@ -39,6 +39,12 @@ export function weekStart(date: string) {
   return addDays(date, day < 5 ? -day : 7 - day);
 }
 
+/** The date and the time (such as "14:38") in Kuwait. */
+export function inKuwait(moment: string) {
+  const text = new Date(Date.parse(moment) + KUWAIT_MS).toISOString();
+  return { date: text.slice(0, 10), time: text.slice(11, 16) };
+}
+
 export function formatDate(date: string, lang: Lang, withYear = true) {
   const [year, month, day] = date.split("-").map(Number);
   const text = `${day} ${months[month - 1][lang]}${withYear ? ` ${year}` : ""}`;

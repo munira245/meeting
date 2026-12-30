@@ -12,7 +12,7 @@ export type Question = QuestionInput & {
   movedFrom: number | null;
   responses: QuestionResponse[];
   /** The time of the meeting booked about this question. */
-  meeting: SlotId | null;
+  meeting: { slot: SlotId; confirmed: boolean } | null;
 };
 
 export type QuestionChange =

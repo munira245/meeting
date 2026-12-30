@@ -1,4 +1,4 @@
-import { addDays, startOf, today, weekday, weekStart } from "./dates";
+import { addDays, formatDate, inKuwait, startOf, today, weekday, weekStart } from "./dates";
 import type { Lang } from "./i18n";
 import { toArabicDigits } from "./numbers";
 
@@ -32,7 +32,11 @@ type MeetingDetails = {
   /** The department question this meeting is about, if there is one. */
   questionId: number | null;
 };
-export type Meeting = MeetingDetails & { id: string };
+export type Meeting = MeetingDetails & {
+  id: string;
+  /** The manager has confirmed it. A changed meeting waits again. */
+  confirmed: boolean;
+};
 export type MeetingInput = MeetingDetails & { slot: SlotId };
 export type Meetings = Partial<Record<SlotId, Meeting>>;
 
@@ -82,3 +86,15 @@ export function formatClock(time: string, lang: Lang) {
 }
 
 export const formatHour = (hour: number, lang: Lang) => formatClock(`${hour}:00`, lang);
+
+export function formatMoment(moment: string, lang: Lang) {
+  const { date, time } = inKuwait(moment);
+  return [formatDate(date, lang), formatClock(time, lang)].join(lang === "ar" ? "، " : ", ");
+}
+
+/** The venue, date and time in one line. */
+export function describeSlot(slot: SlotId, lang: Lang) {
+  const { venue, date, hour } = parseSlot(slot);
+  const place = venues.find((v) => v.id === venue)?.label[lang];
+  return [place, formatDate(date, lang), formatHour(hour, lang)].join(lang === "ar" ? "، " : ", ");
+}

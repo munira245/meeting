@@ -13,7 +13,13 @@ type Row = {
   question: string;
   status: QuestionStatus;
   responses: { id: number; department_id: number; response: string }[];
-  meetings: { venue: VenueId; meeting_date: string; start_hour: Hour; cancelled_at: string | null }[];
+  meetings: {
+    venue: VenueId;
+    meeting_date: string;
+    start_hour: Hour;
+    cancelled_at: string | null;
+    confirmed_at: string | null;
+  }[];
 };
 
 const store = remoteStore<Question[]>(async () => {
@@ -23,7 +29,7 @@ const store = remoteStore<Question[]>(async () => {
       .select(
         `id, from_department_id, to_department_id, transferred_from_id, question, status,
          responses (id, department_id, response),
-         meetings (venue, meeting_date, start_hour, cancelled_at)`,
+         meetings (venue, meeting_date, start_hour, cancelled_at, confirmed_at)`,
       )
       .order("id", { ascending: false })
       .order("id", { referencedTable: "responses" })
@@ -39,7 +45,12 @@ const store = remoteStore<Question[]>(async () => {
       question: row.question,
       status: row.status,
       responses: row.responses.map((r) => ({ id: r.id, department: r.department_id, text: r.response })),
-      meeting: meeting ? slotId(meeting.venue, meeting.meeting_date, meeting.start_hour) : null,
+      meeting: meeting
+        ? {
+            slot: slotId(meeting.venue, meeting.meeting_date, meeting.start_hour),
+            confirmed: meeting.confirmed_at !== null,
+          }
+        : null,
     };
   });
 }, 5000);

@@ -64,6 +64,10 @@
   font-weight: 700;
 }
 
+.waiting {
+  margin-bottom: 4px;
+}
+
 .top {
   display: flex;
   justify-content: space-between;

@@ -1,6 +1,6 @@
 "use client";
 
-import { signOut } from "@/lib/account";
+import { deleteAccount, signOut } from "@/lib/account";
 import { useMeetings } from "@/lib/useMeetings";
 import { Button } from "./Button";
 import { DeleteAccount } from "./DeleteAccount";
@@ -24,7 +24,7 @@ export function ProfileScreen() {
         <Button variant="plain" onClick={() => void signOut()}>
           {t("logOut")}
         </Button>
-        <DeleteAccount />
+        <DeleteAccount warning="deleteWarning" keep="keepAccount" onDelete={deleteAccount} />
       </section>
     </main>
   );

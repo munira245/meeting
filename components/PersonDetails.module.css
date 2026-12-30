@@ -1,0 +1,22 @@
+.name {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.in,
+.out {
+  padding: 2px 10px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.in {
+  background: #dcefe3;
+  color: #14532d;
+}
+
+.out {
+  background: var(--page);
+  color: var(--muted);
+}

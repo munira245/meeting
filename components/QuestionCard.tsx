@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import type { TextKey } from "@/lib/i18n";
 import type { Question, QuestionChange } from "@/lib/questions";
-import { formatDate } from "@/lib/dates";
 import type { SaveResult } from "@/lib/remoteStore";
-import { formatHour, parseSlot, venues, type SlotId } from "@/lib/schedule";
+import { describeSlot } from "@/lib/schedule";
 import { useDepartments } from "@/lib/useDepartments";
 import { useAccount } from "./AccountGate";
 import { Button } from "./Button";
@@ -44,12 +43,6 @@ export function QuestionCard({ question, busy, onChange }: Props) {
     return ok;
   }
 
-  const describe = (slot: SlotId) => {
-    const { venue, date, hour } = parseSlot(slot);
-    const place = venues.find((v) => v.id === venue)?.label[lang];
-    return `${place}, ${formatDate(date, lang)}, ${formatHour(hour, lang)}`;
-  };
-
   const setStatus = (next: Question["status"]) => void save({ action: "status", status: next }, null);
 
   return (
@@ -77,7 +70,8 @@ export function QuestionCard({ question, busy, onChange }: Props) {
 
       {meeting && (
         <p>
-          {t("meetingBooked")} <strong>{describe(meeting)}</strong>
+          {t("meetingBooked")} <strong>{describeSlot(meeting.slot, lang)}</strong>{" "}
+          <StatusBadge status={meeting.confirmed ? "confirmed" : "waiting"} />
         </p>
       )}
 
