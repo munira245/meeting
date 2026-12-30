@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/dates";
 import type { SaveResult } from "@/lib/remoteStore";
 import { formatHour, parseSlot, venues, type SlotId } from "@/lib/schedule";
 import { useDepartments } from "@/lib/useDepartments";
+import { useAccount } from "./AccountGate";
 import { Button } from "./Button";
 import { useLanguage } from "./LanguageProvider";
 import { ResponseForm } from "./ResponseForm";
@@ -29,6 +30,10 @@ export function QuestionCard({ question, busy, onChange }: Props) {
   const [transferring, setTransferring] = useState(false);
   const [message, setMessage] = useState<TextKey | null>(null);
   const { from, to, movedFrom, status, responses, meeting } = question;
+  const own = useAccount().profile.department;
+  // Only the department that was asked can respond, change the status or transfer.
+  const canAct = to === own;
+  const canBook = status === "meeting" && !meeting && (canAct || from === own);
   const titleId = `question-${question.id}`;
 
   async function save(change: QuestionChange, saved: TextKey | null) {
@@ -77,44 +82,47 @@ export function QuestionCard({ question, busy, onChange }: Props) {
       )}
 
       <ResponseList responses={responses} />
-      {status !== "done" && (
+      {canAct && status !== "done" && (
         <ResponseForm busy={busy} onSend={(text) => save({ action: "respond", text }, "responseSent")} />
       )}
 
-      <div className={styles.actions}>
-        {status === "done" ? (
-          <Button variant="plain" disabled={busy} onClick={() => setStatus("open")}>
-            {t("reopen")}
-          </Button>
-        ) : (
-          <>
-            <Button variant="plain" disabled={busy} onClick={() => setStatus("done")}>
-              {t("done")}
+      {(canAct || canBook) && (
+        <div className={styles.actions}>
+          {canAct && status === "done" && (
+            <Button variant="plain" disabled={busy} onClick={() => setStatus("open")}>
+              {t("reopen")}
             </Button>
-            <Button
-              variant="plain"
-              disabled={busy}
-              onClick={() => setStatus(status === "meeting" ? "open" : "meeting")}
-            >
-              {t(status === "meeting" ? "meetingNotRequired" : "meetingRequired")}
-            </Button>
-            <Button
-              variant="plain"
-              aria-expanded={transferring}
-              disabled={busy}
-              onClick={() => setTransferring(!transferring)}
-            >
-              {t("transfer")}
-            </Button>
-            {status === "meeting" && !meeting && (
-              <Link href={`/schedule?question=${question.id}`} className={styles.book}>
-                {t("newMeeting")}
-              </Link>
-            )}
-          </>
-        )}
-      </div>
-      {transferring && status !== "done" && (
+          )}
+          {canAct && status !== "done" && (
+            <>
+              <Button variant="plain" disabled={busy} onClick={() => setStatus("done")}>
+                {t("done")}
+              </Button>
+              <Button
+                variant="plain"
+                disabled={busy}
+                onClick={() => setStatus(status === "meeting" ? "open" : "meeting")}
+              >
+                {t(status === "meeting" ? "meetingNotRequired" : "meetingRequired")}
+              </Button>
+              <Button
+                variant="plain"
+                aria-expanded={transferring}
+                disabled={busy}
+                onClick={() => setTransferring(!transferring)}
+              >
+                {t("transfer")}
+              </Button>
+            </>
+          )}
+          {canBook && (
+            <Link href={`/schedule?question=${question.id}`} className={styles.book}>
+              {t("newMeeting")}
+            </Link>
+          )}
+        </div>
+      )}
+      {canAct && transferring && status !== "done" && (
         <TransferForm
           current={to}
           busy={busy}

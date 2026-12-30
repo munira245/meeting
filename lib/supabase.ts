@@ -9,8 +9,11 @@ const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 if (!PROJECT_URL || !PUBLISHABLE_KEY)
   throw new Error("Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to .env.local or Vercel.");
 
+// The person stays signed in on this browser. The server never signs in.
+const inBrowser = typeof window !== "undefined";
+
 export const supabase = createClient(PROJECT_URL, PUBLISHABLE_KEY, {
-  auth: { persistSession: false, autoRefreshToken: false },
+  auth: { persistSession: inBrowser, autoRefreshToken: inBrowser, detectSessionInUrl: false },
 });
 
 /** Gives the rows, or throws so the caller can show that something went wrong. */

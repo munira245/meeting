@@ -1,20 +1,22 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { TextKey } from "@/lib/i18n";
 import {
   bookableDates, firstFreeSlot, REQUEST_MAX, parseSlot, slotId, venues,
   type Meeting, type MeetingInput, type Meetings, type SlotId, type VenueId,
 } from "@/lib/schedule";
 import { today, weekStart } from "@/lib/dates";
-import type { Question } from "@/lib/questions";
 import type { SaveResult } from "@/lib/remoteStore";
 import { useDepartments } from "@/lib/useDepartments";
 import { useMeetings } from "@/lib/useMeetings";
 import { useNow } from "@/lib/useNow";
 import { useQuestions } from "@/lib/useQuestions";
 import { useReminders } from "@/lib/useReminders";
+import { useAccount } from "./AccountGate";
 import { LoadStatus } from "./LoadStatus";
+import { MeetingDetails } from "./MeetingDetails";
 import { PageHeader } from "./PageHeader";
 import { ReminderWatcher } from "./ReminderWatcher";
 import { RequestForm, type Draft } from "./RequestForm";
@@ -31,21 +33,12 @@ const problems = {
   failed: "saveFailed",
 } satisfies Record<Exclude<SaveResult, "ok">, TextKey>;
 
-// A meeting about a question starts with what the question already says.
-const newDraft = (slot: SlotId, about?: Question): Draft => ({
-  slot,
-  name: "",
-  department: about?.from ?? null,
-  meetWith: about?.to ?? null,
-  request: about?.question.slice(0, REQUEST_MAX) ?? "",
-  remind: false,
-});
-
 const noMeetings: Meetings = {};
 
 type Props = { initialNow: number; questionId: number | null };
 
 export function ScheduleScreen({ initialNow, questionId }: Props) {
+  const { name: ownName, department: own } = useAccount().profile;
   const now = useNow(initialNow);
   const dates = bookableDates(now);
   const { meetings: loaded, failed, busy, add, update, cancel, restore } = useMeetings();
@@ -66,10 +59,22 @@ export function ScheduleScreen({ initialNow, questionId }: Props) {
   const [linkUsed, setLinkUsed] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
 
-  const linked = linkUsed ? undefined : questions?.find((q) => q.id === questionId);
+  // Only a question of the person's own department can be linked.
+  const linked = linkUsed
+    ? undefined
+    : questions?.find((q) => q.id === questionId && (q.from === own || q.to === own));
   const about = editing ? questions?.find((q) => q.id === editing.questionId) : linked;
 
-  const draft = picked ?? newDraft(firstFreeSlot(meetings, venue, now), linked);
+  // A meeting about a question starts with what the question already says.
+  const newDraft = (slot: SlotId): Draft => ({
+    slot,
+    name: ownName,
+    meetWith: linked ? (linked.from === own ? linked.to : linked.from) : null,
+    request: linked?.question.slice(0, REQUEST_MAX) ?? "",
+    remind: false,
+  });
+
+  const draft = picked ?? newDraft(firstFreeSlot(meetings, venue, now));
   const activeDate = viewed ?? parseSlot(draft.slot).date;
 
   function changeDraft(next: Draft) {
@@ -94,12 +99,17 @@ export function ScheduleScreen({ initialNow, questionId }: Props) {
   }
 
   function selectSlot(slot: SlotId) {
+    // The form must be on screen before it can get the focus.
+    flushSync(() => showSlot(slot));
+    nameRef.current?.focus();
+  }
+
+  function showSlot(slot: SlotId) {
     const meeting = meetings[slot];
     if (meeting) {
       changeDraft({
         slot,
         name: meeting.name,
-        department: meeting.department,
         meetWith: meeting.meetWith,
         request: meeting.request,
         remind: false,
@@ -107,10 +117,9 @@ export function ScheduleScreen({ initialNow, questionId }: Props) {
       setEditing(meeting);
     } else {
       // Keep what was typed, unless it belongs to an existing meeting.
-      changeDraft(editing ? newDraft(slot, linked) : { ...draft, slot });
+      changeDraft(editing ? newDraft(slot) : { ...draft, slot });
       setEditing(null);
     }
-    nameRef.current?.focus();
   }
 
   function resetForm(message?: Notice) {
@@ -144,10 +153,10 @@ export function ScheduleScreen({ initialNow, questionId }: Props) {
     (Object.keys(meetings) as SlotId[]).find((s) => meetings[s]?.id === id);
 
   async function save(urgent: boolean) {
-    const { slot, name, department, meetWith, request } = draft;
-    if (department === null || meetWith === null) return;
+    const { slot, name, meetWith, request } = draft;
+    if (meetWith === null) return;
     const questionId = about?.id ?? null;
-    const input: MeetingInput = { slot, name, department, meetWith, request, urgent, questionId };
+    const input: MeetingInput = { slot, name, department: own, meetWith, request, urgent, questionId };
     const answer = await (editing ? update(editing.id, input) : add(input));
     if (answer.result !== "ok") return showProblem(answer.result);
     if (answer.id && remind) reminders.set(answer.id, slot);
@@ -197,24 +206,35 @@ export function ScheduleScreen({ initialNow, questionId }: Props) {
           />
           <aside className={styles.side}>
             <StatusMessage message={notice?.message ?? null} busy={busy} onUndo={notice?.undo && undo} />
-            <RequestForm
-              key={formVersion}
-              draft={draft}
-              editing={editing}
-              meetings={meetings}
-              now={now}
-              dates={dates}
-              busy={busy}
-              about={about?.question ?? null}
-              remind={remind}
-              canNotify={reminders.canNotify}
-              nameRef={nameRef}
-              onChange={changeDraft}
-              onRemind={toggleRemind}
-              onSave={save}
-              onRemove={removeEditing}
-              onCancel={() => resetForm()}
-            />
+            {editing && editing.department !== own ? (
+              <MeetingDetails
+                meeting={editing}
+                slot={draft.slot}
+                remind={remind}
+                onRemind={toggleRemind}
+                onClose={() => resetForm()}
+              />
+            ) : (
+              <RequestForm
+                key={formVersion}
+                draft={draft}
+                department={own}
+                editing={editing}
+                meetings={meetings}
+                now={now}
+                dates={dates}
+                busy={busy}
+                about={about?.question ?? null}
+                remind={remind}
+                canNotify={reminders.canNotify}
+                nameRef={nameRef}
+                onChange={changeDraft}
+                onRemind={toggleRemind}
+                onSave={save}
+                onRemove={removeEditing}
+                onCancel={() => resetForm()}
+              />
+            )}
           </aside>
         </div>
       )}

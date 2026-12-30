@@ -9,6 +9,7 @@ import styles from "./PageNav.module.css";
 const pages: { href: string; label: TextKey }[] = [
   { href: "/", label: "questionsTitle" },
   { href: "/schedule", label: "title" },
+  { href: "/profile", label: "profileTitle" },
 ];
 
 export function PageNav() {

@@ -1,0 +1,17 @@
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.problem {
+  color: var(--danger);
+}
+
+.problem:empty {
+  display: none;
+}

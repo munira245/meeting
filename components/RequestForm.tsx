@@ -6,18 +6,22 @@ import {
   type Hour, type Meeting, type Meetings, type SlotId, type VenueId,
 } from "@/lib/schedule";
 import { addDays, formatDate, weekday, weekStart } from "@/lib/dates";
+import { useDepartments } from "@/lib/useDepartments";
 import { Button } from "./Button";
 import { DayCard } from "./DayCard";
 import { DepartmentField } from "./DepartmentField";
 import { Field } from "./Field";
+import { FixedField } from "./FixedField";
 import { useLanguage } from "./LanguageProvider";
 import { RemindButton } from "./RemindButton";
 import styles from "./RequestForm.module.css";
 
-export type Draft = { slot: SlotId; name: string; department: number | null; meetWith: number | null; request: string; remind: boolean };
+export type Draft = { slot: SlotId; name: string; meetWith: number | null; request: string; remind: boolean };
 
 type Props = {
   draft: Draft;
+  /** The department of the signed-in person. */
+  department: number;
   editing: Meeting | null;
   meetings: Meetings;
   now: number;
@@ -37,12 +41,12 @@ type Props = {
 };
 
 export function RequestForm({
-  draft, editing, meetings, now, dates, busy, about, remind, canNotify, nameRef, onChange, onRemind, onSave, onRemove, onCancel,
+  draft, department, editing, meetings, now, dates, busy, about, remind, canNotify, nameRef, onChange, onRemind, onSave, onRemove, onCancel,
 }: Props) {
   const { lang, t } = useLanguage();
+  const { nameOf } = useDepartments();
   const [checked, setChecked] = useState(false);
   const timeRef = useRef<HTMLSelectElement>(null);
-  const departmentRef = useRef<HTMLSelectElement>(null);
   const meetWithRef = useRef<HTMLSelectElement>(null);
   const requestRef = useRef<HTMLTextAreaElement>(null);
 
@@ -63,7 +67,6 @@ export function RequestForm({
     setDate(dates.includes(same) ? same : (dates.find((d) => weekday(d) === index) ?? same));
   }
   const noName = !draft.name.trim();
-  const noDepartment = draft.department === null;
   const noMeetWith = draft.meetWith === null;
   const noRequest = !draft.request.trim();
 
@@ -76,18 +79,16 @@ export function RequestForm({
 
   function trySave(asUrgent: boolean) {
     if (busy) return;
-    const invalid = badTime || noName || noDepartment || noMeetWith || noRequest;
+    const invalid = badTime || noName || noMeetWith || noRequest;
     setChecked(invalid);
     if (!invalid) return onSave(asUrgent);
     const first = badTime
       ? timeRef
       : noName
         ? nameRef
-        : noDepartment
-          ? departmentRef
-          : noMeetWith
-            ? meetWithRef
-            : requestRef;
+        : noMeetWith
+          ? meetWithRef
+          : requestRef;
     first.current?.focus();
   }
 
@@ -195,13 +196,7 @@ export function RequestForm({
         )}
       </Field>
 
-      <DepartmentField
-        label={t("department")}
-        error={checked && noDepartment ? t("departmentMissing") : undefined}
-        value={draft.department}
-        inputRef={departmentRef}
-        onChange={(department) => onChange({ ...draft, department })}
-      />
+      <FixedField label={t("department")} value={nameOf(department, lang)} />
 
       <DepartmentField
         label={t("meetWith")}

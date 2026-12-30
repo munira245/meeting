@@ -2,30 +2,33 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { QUESTION_MAX, type QuestionInput } from "@/lib/questions";
+import { useDepartments } from "@/lib/useDepartments";
+import { useAccount } from "./AccountGate";
 import { Button } from "./Button";
 import { DepartmentField } from "./DepartmentField";
 import { Field } from "./Field";
+import { FixedField } from "./FixedField";
 import { useLanguage } from "./LanguageProvider";
 import styles from "./QuestionForm.module.css";
 
-type Draft = { from: number | null; to: number | null; question: string };
-const empty: Draft = { from: null, to: null, question: "" };
+type Draft = { to: number | null; question: string };
+const empty: Draft = { to: null, question: "" };
 
 /** `onSend` answers true when the question was saved. The text stays in the form if it was not. */
 type Props = { busy: boolean; onSend: (question: QuestionInput) => Promise<boolean> };
 
 export function QuestionForm({ busy, onSend }: Props) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const { nameOf } = useDepartments();
+  const from = useAccount().profile.department;
   const [draft, setDraft] = useState(empty);
   const [checked, setChecked] = useState(false);
-  const fromRef = useRef<HTMLSelectElement>(null);
   const toRef = useRef<HTMLSelectElement>(null);
   const questionRef = useRef<HTMLTextAreaElement>(null);
 
-  const noFrom = draft.from === null;
   const toProblem = draft.to === null
     ? "askToMissing"
-    : draft.from === draft.to
+    : from === draft.to
       ? "otherDepartment"
       : null;
   const noQuestion = !draft.question.trim();
@@ -33,10 +36,10 @@ export function QuestionForm({ busy, onSend }: Props) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const first = noFrom ? fromRef : toProblem ? toRef : noQuestion ? questionRef : null;
+    const first = toProblem ? toRef : noQuestion ? questionRef : null;
     setChecked(Boolean(first));
     if (first) first.current?.focus();
-    else if (draft.from && draft.to && (await onSend({ ...draft, from: draft.from, to: draft.to }))) setDraft(empty);
+    else if (draft.to && (await onSend({ from, to: draft.to, question: draft.question }))) setDraft(empty);
   }
 
   return (
@@ -44,13 +47,7 @@ export function QuestionForm({ busy, onSend }: Props) {
       <h2 id="ask-title" className={styles.title}>
         {t("askTitle")}
       </h2>
-      <DepartmentField
-        label={t("department")}
-        error={checked && noFrom ? t("departmentMissing") : undefined}
-        value={draft.from}
-        inputRef={fromRef}
-        onChange={(from) => setDraft({ ...draft, from })}
-      />
+      <FixedField label={t("department")} value={nameOf(from, lang)} />
       <DepartmentField
         label={t("askTo")}
         error={checked && toProblem ? t(toProblem) : undefined}

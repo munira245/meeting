@@ -1,0 +1,5 @@
+.waiting {
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: clamp(16px, 3vw, 40px);
+}
