@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { TextKey } from "@/lib/i18n";
 import { useAccount } from "./AccountGate";
+import { Avatar } from "./Avatar";
 import { useLanguage } from "./LanguageProvider";
 import styles from "./PageNav.module.css";
 
@@ -17,8 +18,8 @@ const pages: { href: string; label: TextKey; managerOnly?: boolean }[] = [
 export function PageNav() {
   const { t } = useLanguage();
   const path = usePathname();
-  const { manager } = useAccount().profile;
-  const shown = pages.filter((p) => manager || !p.managerOnly);
+  const { profile } = useAccount();
+  const shown = pages.filter((p) => profile.manager || !p.managerOnly);
   return (
     <nav className={styles.nav} aria-label={t("pages")}>
       {shown.map((p) => (
@@ -28,6 +29,7 @@ export function PageNav() {
           className={styles.link}
           aria-current={path === p.href ? "page" : undefined}
         >
+          {p.href === "/profile" && <Avatar person={profile} size="small" />}
           {t(p.label)}
         </Link>
       ))}

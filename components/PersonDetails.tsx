@@ -3,6 +3,7 @@
 import { formatMoment } from "@/lib/schedule";
 import type { Person } from "@/lib/useAccounts";
 import { useDepartments } from "@/lib/useDepartments";
+import { Avatar } from "./Avatar";
 import { DeleteAccount } from "./DeleteAccount";
 import { useLanguage } from "./LanguageProvider";
 import styles from "./PersonDetails.module.css";
@@ -15,10 +16,13 @@ export function PersonDetails({ person, own, onDelete }: Props) {
   return (
     <>
       <span className={person.signedIn ? styles.in : styles.out}>{t(person.signedIn ? "signedIn" : "signedOut")}</span>
-      <h3 className={styles.name}>
-        <bdi>{person.name}</bdi>
-        {own && ` (${t("you")})`}
-      </h3>
+      <div className={styles.top}>
+        <Avatar person={person} size="medium" />
+        <h3 className={styles.name}>
+          <bdi>{person.name}</bdi>
+          {own && ` (${t("you")})`}
+        </h3>
+      </div>
       <p>
         <bdi>{person.email}</bdi>
       </p>

@@ -1,8 +1,9 @@
 import type { AuthError } from "@supabase/supabase-js";
 import type { TextKey } from "./i18n";
+import { deletePhotoFile } from "./photo";
 import { rowsOf, supabase } from "./supabase";
 
-export type Profile = { id: string; email: string; name: string; department: number; phone: string; manager: boolean };
+export type Profile = { id: string; email: string; name: string; department: number; phone: string; manager: boolean; photoAt: string | null };
 export type SignUpInput = { name: string; email: string; password: string; department: number; phone: string };
 
 export const PASSWORD_MIN = 8;
@@ -59,12 +60,12 @@ export async function signUp({ name, email, password, department, phone }: SignU
 }
 
 export async function loadProfile(id: string, email: string): Promise<Profile | null> {
-  const rows = await rowsOf<{ name: string; department_id: number; phone: string; is_manager: boolean }>(
-    supabase.from("profiles").select("name, department_id, phone, is_manager").eq("id", id),
+  const rows = await rowsOf<{ name: string; department_id: number; phone: string; is_manager: boolean; photo_at: string | null }>(
+    supabase.from("profiles").select("name, department_id, phone, is_manager, photo_at").eq("id", id),
   );
   if (!rows.length) return null;
-  const { name, department_id: department, phone, is_manager: manager } = rows[0];
-  return { id, email, name, department, phone, manager };
+  const { name, department_id: department, phone, is_manager: manager, photo_at: photoAt } = rows[0];
+  return { id, email, name, department, phone, manager, photoAt };
 }
 
 export async function saveProfile(id: string, name: string, phone: string) {
@@ -79,7 +80,8 @@ export async function saveProfile(id: string, name: string, phone: string) {
 /** Signs out on this device only. */
 export const signOut = () => supabase.auth.signOut({ scope: "local" });
 
-export async function deleteAccount() {
+export async function deleteAccount(id: string) {
+  if (!(await deletePhotoFile(id))) return false;
   const { error } = await supabase.rpc("delete_my_account");
   if (error) return false;
   await signOut();
