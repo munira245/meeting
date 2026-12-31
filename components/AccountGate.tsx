@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { loadProfile, signOut, type Profile } from "@/lib/account";
 import { supabase } from "@/lib/supabase";
 import styles from "./AccountGate.module.css";
+import { ChatBox } from "./ChatBox";
 import { LoadStatus } from "./LoadStatus";
 
 const SIGN_IN = "/signin";
@@ -71,7 +72,12 @@ export function AccountGate({ children }: { children: ReactNode }) {
 
   if (user === null && onSignIn) return children;
   if (user && !onSignIn && profile?.id === user.id)
-    return <AccountContext value={{ profile, setProfile }}>{children}</AccountContext>;
+    return (
+      <AccountContext value={{ profile, setProfile }}>
+        {children}
+        <ChatBox />
+      </AccountContext>
+    );
   return (
     <main className={styles.waiting}>
       <LoadStatus failed={failed} />

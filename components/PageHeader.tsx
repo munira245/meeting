@@ -6,6 +6,7 @@ import { LanguageSwitch } from "./LanguageSwitch";
 import { NotificationBell } from "./NotificationBell";
 import { PageNav } from "./PageNav";
 import styles from "./PageHeader.module.css";
+import { ThemeSwitch } from "./ThemeSwitch";
 
 export function PageHeader({ title, intro }: { title: TextKey; intro: TextKey }) {
   const { t } = useLanguage();
@@ -15,6 +16,7 @@ export function PageHeader({ title, intro }: { title: TextKey; intro: TextKey })
         <PageNav />
         <div className={styles.tools}>
           <NotificationBell />
+          <ThemeSwitch />
           <LanguageSwitch />
         </div>
       </div>

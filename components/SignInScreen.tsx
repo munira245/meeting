@@ -8,6 +8,7 @@ import { SignInForm } from "./SignInForm";
 import styles from "./SignInScreen.module.css";
 import { SignUpForm } from "./SignUpForm";
 import { TabGroup } from "./TabGroup";
+import { ThemeSwitch } from "./ThemeSwitch";
 
 const choices = [
   { id: "in", label: text.signIn },
@@ -20,6 +21,7 @@ export function SignInScreen() {
   return (
     <main className={styles.screen}>
       <div className={styles.bar}>
+        <ThemeSwitch />
         <LanguageSwitch />
       </div>
       <h1 className={styles.title}>{t("welcome")}</h1>

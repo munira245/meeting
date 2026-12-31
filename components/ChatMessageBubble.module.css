@@ -1,0 +1,56 @@
+.bubble {
+  align-self: flex-start;
+  max-width: 85%;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  border-end-start-radius: 2px;
+  background: var(--surface);
+}
+
+.ours {
+  align-self: flex-end;
+  border-color: transparent;
+  border-end-start-radius: 12px;
+  border-end-end-radius: 2px;
+  background: var(--accent-soft);
+}
+
+.sender {
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.deleted {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.action {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+}
+
+.sure {
+  color: var(--danger);
+  font-weight: 700;
+}

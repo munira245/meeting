@@ -1,60 +1,44 @@
-/* The site follows the light or dark setting of the phone or computer. */
+/* light-dark(light look, dark look). The site follows the phone or computer
+   until the person chooses a look with the light/dark button. */
 :root {
-  --ink: #2b1a0e;
-  --muted: #6b5747;
-  --line: #ecdccd;
-  --control-line: #967c67;
-  --page: #fdf6ef;
-  --surface: #ffffff;
+  --ink: light-dark(#2b1a0e, #f8ede4);
+  --muted: light-dark(#6b5747, #c9b5a5);
+  --line: light-dark(#ecdccd, #4a3a2d);
+  --control-line: light-dark(#967c67, #9a8371);
+  --page: light-dark(#fdf6ef, #17110c);
+  --surface: light-dark(#ffffff, #241b14);
   /* Orange: "accent" for text and lines, "fill" behind dark text. */
-  --accent: #a34700;
-  --accent-soft: #ffe8d3;
+  --accent: light-dark(#a34700, #ffb074);
+  --accent-soft: light-dark(#ffe8d3, #4a2c14);
   --fill: #f58220;
   --fill-hover: #ff9a45;
   --on-fill: #2b1a0e;
   --mark: #ffd84d;
   --on-mark: #2b1a0e;
   /* Red, so that warnings do not look like the main colour. */
-  --danger: #b3152b;
+  --danger: light-dark(#b3152b, #ff98a3);
   --danger-fill: #b3152b;
-  --danger-hover: #8c0f21;
+  --danger-hover: light-dark(#8c0f21, #cf2540);
   --on-danger: #ffffff;
-  --danger-soft: #fde4e7;
-  --on-danger-soft: #86101f;
-  --good: #14532d;
-  --good-soft: #dcefe3;
-  --wait: #5c4300;
-  --wait-soft: #fff6d6;
-  --wait-line: #8a6500;
-  --message: #2b1a0e;
+  --danger-soft: light-dark(#fde4e7, #4a1a21);
+  --on-danger-soft: light-dark(#86101f, #ffc4ca);
+  --good: light-dark(#14532d, #a9e5bf);
+  --good-soft: light-dark(#dcefe3, #173a26);
+  --wait: light-dark(#5c4300, #ffe08a);
+  --wait-soft: light-dark(#fff6d6, #3f3208);
+  --wait-line: light-dark(#8a6500, #b08a1e);
+  --message: light-dark(#2b1a0e, #4d3a2b);
   --on-message: #ffffff;
-  --shadow: rgb(43 26 14 / 20%);
+  --shadow: light-dark(rgb(43 26 14 / 20%), rgb(0 0 0 / 60%));
+  color-scheme: light dark;
+}
+
+:root[data-theme="light"] {
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #f8ede4;
-    --muted: #c9b5a5;
-    --line: #4a3a2d;
-    --control-line: #9a8371;
-    --page: #17110c;
-    --surface: #241b14;
-    --accent: #ffb074;
-    --accent-soft: #4a2c14;
-    --danger: #ff98a3;
-    --danger-hover: #cf2540;
-    --danger-soft: #4a1a21;
-    --on-danger-soft: #ffc4ca;
-    --good: #a9e5bf;
-    --good-soft: #173a26;
-    --wait: #ffe08a;
-    --wait-soft: #3f3208;
-    --wait-line: #b08a1e;
-    --message: #4d3a2b;
-    --shadow: rgb(0 0 0 / 60%);
-    color-scheme: dark;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 *,
