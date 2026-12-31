@@ -92,6 +92,7 @@ export const text = {
     ar: "اختر القاعة ووقتًا متاحًا، ثم أضف اسمك والقسم المطلوب الاجتماع معه وطلبك.",
   },
   language: { en: "Language", ar: "اللغة" },
+  siteName: { en: "Meetings", ar: "الاجتماعات" },
   chat: { en: "Chat", ar: "المحادثات" },
   chatIntro: { en: "Choose a department. Everyone in both departments sees the messages.", ar: "اختر قسمًا. يرى الرسائل كل من في القسمين." },
   chatBack: { en: "Back", ar: "رجوع" },

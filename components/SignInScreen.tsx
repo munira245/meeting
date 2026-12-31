@@ -4,6 +4,7 @@ import { useState } from "react";
 import { text } from "@/lib/i18n";
 import { useLanguage } from "./LanguageProvider";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { Logo } from "./Logo";
 import { SignInForm } from "./SignInForm";
 import styles from "./SignInScreen.module.css";
 import { SignUpForm } from "./SignUpForm";
@@ -24,6 +25,7 @@ export function SignInScreen() {
         <ThemeSwitch />
         <LanguageSwitch />
       </div>
+      <Logo />
       <h1 className={styles.title}>{t("welcome")}</h1>
       <p className={styles.intro}>{t("signInIntro")}</p>
       <section className={styles.card}>
