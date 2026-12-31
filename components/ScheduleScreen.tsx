@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { TextKey } from "@/lib/i18n";
 import {
-  bookableDates, firstFreeSlot, REQUEST_MAX, parseSlot, slotId, venues,
+  bookableDates, firstFreeSlot, REQUEST_MAX, parseSlot, slotId,
   type Meeting, type MeetingInput, type Meetings, type SlotId, type VenueId,
 } from "@/lib/schedule";
 import { today, weekStart } from "@/lib/dates";
@@ -14,7 +14,9 @@ import { useMeetings } from "@/lib/useMeetings";
 import { useNow } from "@/lib/useNow";
 import { useQuestions } from "@/lib/useQuestions";
 import { useReminders } from "@/lib/useReminders";
+import { useVenues } from "@/lib/useVenues";
 import { useAccount } from "./AccountGate";
+import { BlockNotice } from "./BlockNotice";
 import { LoadStatus } from "./LoadStatus";
 import { MeetingDetails } from "./MeetingDetails";
 import { PageHeader } from "./PageHeader";
@@ -31,13 +33,21 @@ const problems = {
   taken: "slotTaken",
   missing: "meetingGone",
   failed: "saveFailed",
+  late: "tooLate",
+  blocked: "departmentBlocked",
+  hidden: "venueHidden",
 } satisfies Record<Exclude<SaveResult, "ok">, TextKey>;
 
 const noMeetings: Meetings = {};
 
-type Props = { initialNow: number; questionId: number | null };
+type Props = {
+  initialNow: number;
+  questionId: number | null;
+  /** The part of the timetable to show first. */
+  start: { venue: VenueId; date: string } | null;
+};
 
-export function ScheduleScreen({ initialNow, questionId }: Props) {
+export function ScheduleScreen({ initialNow, questionId, start }: Props) {
   const { name: ownName, department: own } = useAccount().profile;
   const now = useNow(initialNow);
   const dates = bookableDates(now);
@@ -45,15 +55,19 @@ export function ScheduleScreen({ initialNow, questionId }: Props) {
   const meetings = loaded ?? noMeetings;
   const { questions, failed: questionsFailed } = useQuestions();
   const departments = useDepartments();
-  const ready = loaded !== null && questions !== null && departments.departments !== null;
-  const loadFailed = failed || questionsFailed || departments.failed;
+  const { venues, failed: venuesFailed } = useVenues();
+  const shownVenues = venues?.filter((v) => !v.hidden) ?? [];
+  const ready = loaded !== null && questions !== null && departments.departments !== null && venues !== null;
+  const loadFailed = failed || questionsFailed || departments.failed || venuesFailed;
   const reminders = useReminders();
   // null means "nothing picked yet": the form then offers the first free time.
   const [picked, setPicked] = useState<Draft | null>(null);
   const [editing, setEditing] = useState<Meeting | null>(null);
-  const [venue, setVenue] = useState<VenueId>(venues[0].id);
+  // null, or a venue that is now hidden, means the first one.
+  const [chosenVenue, setVenue] = useState<VenueId | null>(start?.venue ?? null);
+  const venue = shownVenues.find((v) => v.id === chosenVenue)?.id ?? shownVenues[0]?.id ?? "";
   // The date on screen in the timetable. null means it follows the form.
-  const [viewed, setViewed] = useState<string | null>(null);
+  const [viewed, setViewed] = useState<string | null>(() => (start && bookableDates(initialNow).includes(start.date) ? start.date : null));
   const [notice, setNotice] = useState<Notice | null>(null);
   const [formVersion, setFormVersion] = useState(0);
   const [linkUsed, setLinkUsed] = useState(false);
@@ -181,17 +195,19 @@ export function ScheduleScreen({ initialNow, questionId }: Props) {
     if (result === "ok") {
       if (remind) reminders.set(id, slot);
       setNotice(null);
-    } else setNotice({ message: result === "taken" ? "undoTaken" : "saveFailed" });
+    } else setNotice({ message: result === "taken" ? "undoTaken" : problems[result] });
   }
 
   return (
     <main className={styles.screen}>
       <ReminderWatcher meetings={meetings} />
       <PageHeader title="title" intro="intro" />
+      <BlockNotice now={now} />
       {(!ready || loadFailed) && <LoadStatus failed={loadFailed} />}
       {ready && (
         <div className={styles.content}>
           <Timetable
+            venues={shownVenues}
             meetings={meetings}
             selected={draft.slot}
             venue={venue}

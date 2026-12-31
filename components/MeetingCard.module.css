@@ -1,0 +1,25 @@
+.when {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.badges,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions {
+  width: 100%;
+}
+
+.urgent {
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--danger-fill);
+  color: var(--on-danger);
+  font-size: 0.875rem;
+  font-weight: 700;
+}

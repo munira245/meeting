@@ -2,3 +2,13 @@
   display: grid;
   gap: 12px;
 }
+
+.wide {
+  width: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

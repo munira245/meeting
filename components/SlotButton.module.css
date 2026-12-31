@@ -13,7 +13,7 @@
 }
 
 .free {
-  border: 1px dashed #a3abc9;
+  border: 1px dashed var(--control-line);
   background: transparent;
   color: var(--muted);
 }
@@ -40,7 +40,7 @@
 .slot[aria-pressed="true"] {
   border: 1px solid var(--ink);
   background: var(--mark);
-  color: var(--ink);
+  color: var(--on-mark);
 }
 
 .name,
@@ -58,8 +58,8 @@
   margin-bottom: 2px;
   padding: 0 8px;
   border-radius: 4px;
-  background: var(--danger);
-  color: #fff;
+  background: var(--danger-fill);
+  color: var(--on-danger);
   font-size: 0.75rem;
   font-weight: 700;
 }

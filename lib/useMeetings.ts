@@ -1,9 +1,10 @@
 "use client";
 
 import { today, weekStart } from "./dates";
-import { remoteStore, useRemote, useSaving, type SaveResult } from "./remoteStore";
+import { remoteStore, resultOf, useRemote, useSaving, type SaveResult } from "./remoteStore";
 import { parseSlot, slotId, type Hour, type MeetingInput, type Meetings, type VenueId } from "./schedule";
 import { rowsOf, supabase } from "./supabase";
+import { refreshDepartments } from "./useDepartments";
 
 type Row = {
   id: number;
@@ -50,8 +51,7 @@ type Answer = { result: SaveResult; id?: string };
 
 async function answerOf(query: PromiseLike<{ data: { id: number }[] | null; error: { code: string } | null }>) {
   const { data, error } = await query;
-  // 23505: the database already has a meeting at this venue, date and time.
-  if (error) return { result: error.code === "23505" ? "taken" : "failed" } satisfies Answer as Answer;
+  if (error) return { result: resultOf(error) } satisfies Answer as Answer;
   return (data?.length ? { result: "ok", id: String(data[0].id) } : { result: "missing" }) as Answer;
 }
 
@@ -71,6 +71,28 @@ function toRow(m: MeetingInput) {
 
 const table = () => supabase.from("meetings");
 
+/** The meeting stays saved as cancelled, and its time becomes free. */
+export async function cancelMeeting(id: string) {
+  const answer = await answerOf(
+    table().update({ cancelled_at: new Date().toISOString() }).eq("id", id).is("cancelled_at", null).select("id"),
+  );
+  // Too many cancellations block the department.
+  void refreshDepartments();
+  return answer;
+}
+
+export async function restoreMeeting(id: string) {
+  const answer = await answerOf(table().update({ cancelled_at: null }).eq("id", id).select("id"));
+  void refreshDepartments();
+  return answer;
+}
+
+/** These two only work for the manager. */
+async function decide(name: "confirm_meeting" | "refuse_meeting", values: object): Promise<Answer> {
+  const { data, error } = await supabase.rpc(name, values);
+  return { result: error ? "failed" : data ? "ok" : "missing" };
+}
+
 export function useMeetings() {
   const { data, failed } = useRemote(store);
   const { busy, save } = useSaving(store);
@@ -82,20 +104,10 @@ export function useMeetings() {
       save<Answer>(() => answerOf(table().insert({ ...toRow(m), question_id: m.questionId }).select("id"))),
     update: (id: string, m: MeetingInput) =>
       save<Answer>(() => answerOf(table().update(toRow(m)).eq("id", id).is("cancelled_at", null).select("id"))),
-    /** The meeting stays saved as cancelled, and its time becomes free. */
-    cancel: (id: string) =>
-      save<Answer>(() =>
-        answerOf(
-          table().update({ cancelled_at: new Date().toISOString() }).eq("id", id).is("cancelled_at", null).select("id"),
-        ),
-      ),
-    /** Only works for the manager. */
-    confirm: (id: string) =>
-      save<Answer>(async () => {
-        const { data, error } = await supabase.rpc("confirm_meeting", { meeting_id: Number(id) });
-        return { result: error ? "failed" : data ? "ok" : "missing" };
-      }),
-    restore: (id: string) =>
-      save<Answer>(() => answerOf(table().update({ cancelled_at: null }).eq("id", id).select("id"))),
+    cancel: (id: string) => save<Answer>(() => cancelMeeting(id)),
+    restore: (id: string) => save<Answer>(() => restoreMeeting(id)),
+    confirm: (id: string) => save<Answer>(() => decide("confirm_meeting", { meeting_id: Number(id) })),
+    refuse: (id: string, reason: string) =>
+      save<Answer>(() => decide("refuse_meeting", { meeting_id: Number(id), reason: reason.trim() })),
   };
 }

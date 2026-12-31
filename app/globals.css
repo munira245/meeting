@@ -1,14 +1,60 @@
+/* The site follows the light or dark setting of the phone or computer. */
 :root {
-  --ink: #1b2140;
-  --muted: #565d7c;
-  --line: #d3d8e8;
-  --page: #f0f2f9;
+  --ink: #2b1a0e;
+  --muted: #6b5747;
+  --line: #ecdccd;
+  --control-line: #967c67;
+  --page: #fdf6ef;
   --surface: #ffffff;
-  --accent: #2f3a8f;
-  --accent-soft: #e3e7fb;
-  --mark: #ffd24a;
-  --danger: #a8203a;
+  /* Orange: "accent" for text and lines, "fill" behind dark text. */
+  --accent: #a34700;
+  --accent-soft: #ffe8d3;
+  --fill: #f58220;
+  --fill-hover: #ff9a45;
+  --on-fill: #2b1a0e;
+  --mark: #ffd84d;
+  --on-mark: #2b1a0e;
+  /* Red, so that warnings do not look like the main colour. */
+  --danger: #b3152b;
+  --danger-fill: #b3152b;
+  --danger-hover: #8c0f21;
+  --on-danger: #ffffff;
+  --danger-soft: #fde4e7;
+  --on-danger-soft: #86101f;
+  --good: #14532d;
+  --good-soft: #dcefe3;
+  --wait: #5c4300;
+  --wait-soft: #fff6d6;
+  --wait-line: #8a6500;
+  --message: #2b1a0e;
+  --on-message: #ffffff;
+  --shadow: rgb(43 26 14 / 20%);
   color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f8ede4;
+    --muted: #c9b5a5;
+    --line: #4a3a2d;
+    --control-line: #9a8371;
+    --page: #17110c;
+    --surface: #241b14;
+    --accent: #ffb074;
+    --accent-soft: #4a2c14;
+    --danger: #ff98a3;
+    --danger-hover: #cf2540;
+    --danger-soft: #4a1a21;
+    --on-danger-soft: #ffc4ca;
+    --good: #a9e5bf;
+    --good-soft: #173a26;
+    --wait: #ffe08a;
+    --wait-soft: #3f3208;
+    --wait-line: #b08a1e;
+    --message: #4d3a2b;
+    --shadow: rgb(0 0 0 / 60%);
+    color-scheme: dark;
+  }
 }
 
 *,

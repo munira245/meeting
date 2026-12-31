@@ -1,0 +1,112 @@
+.bell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.count {
+  position: absolute;
+  inset-block-start: -6px;
+  inset-inline-end: -6px;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--danger-fill);
+  color: var(--on-danger);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+/* Small and medium screens: the list goes across the top of the screen. */
+.panel {
+  position: fixed;
+  z-index: 10;
+  inset: 12px 12px auto;
+  max-width: 480px;
+  margin-inline: auto;
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 30px var(--shadow);
+}
+
+@media (min-width: 1100px) {
+  .box {
+    position: relative;
+  }
+
+  .panel {
+    position: absolute;
+    inset: calc(100% + 8px) auto auto;
+    inset-inline-end: 0;
+    width: 380px;
+    margin: 0;
+    max-height: 70dvh;
+  }
+}
+
+.title {
+  margin-bottom: 8px;
+  font-size: 1.125rem;
+}
+
+.list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.item:hover {
+  background: var(--page);
+}
+
+.fresh {
+  background: var(--accent-soft);
+}
+
+.what {
+  font-weight: 700;
+}
+
+.detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Text in the other language still lines up with the page's side. */
+:global(html[dir="ltr"]) .detail {
+  text-align: left;
+}
+
+:global(html[dir="rtl"]) .detail {
+  text-align: right;
+}
+
+.time {
+  color: var(--muted);
+  font-size: 0.875rem;
+}

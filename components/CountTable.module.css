@@ -1,0 +1,33 @@
+.table {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  border-spacing: 0;
+  background: var(--surface);
+}
+
+.title {
+  padding-bottom: 8px;
+  font-weight: 700;
+  text-align: start;
+}
+
+.table th,
+.table td {
+  padding: 10px 16px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.table th {
+  text-align: start;
+}
+
+.table td {
+  font-weight: 700;
+  text-align: end;
+}
+
+.table tr + tr > * {
+  border-top: 1px solid var(--line);
+}

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { describeSlot, type Meeting, type SlotId } from "@/lib/schedule";
+import type { Meeting, SlotId } from "@/lib/schedule";
 import { useDepartments } from "@/lib/useDepartments";
+import { useVenues } from "@/lib/useVenues";
 import { Button } from "./Button";
 import { FixedField } from "./FixedField";
 import { useLanguage } from "./LanguageProvider";
@@ -16,6 +17,7 @@ type Props = { meeting: Meeting; slot: SlotId; remind: boolean; onRemind: () => 
 export function MeetingDetails({ meeting, slot, remind, onRemind, onClose }: Props) {
   const { lang, t } = useLanguage();
   const { nameOf } = useDepartments();
+  const { describe } = useVenues();
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => titleRef.current?.focus(), [meeting.id]);
@@ -26,7 +28,7 @@ export function MeetingDetails({ meeting, slot, remind, onRemind, onClose }: Pro
         {t("meetingDetails")}
       </h2>
       <p>
-        <strong>{describeSlot(slot, lang)}</strong>{" "}
+        <strong>{describe(slot, lang)}</strong>{" "}
         <StatusBadge status={meeting.confirmed ? "confirmed" : "waiting"} />
       </p>
       <FixedField label={t("name")} value={meeting.name} />

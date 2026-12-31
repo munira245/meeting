@@ -29,7 +29,7 @@ export function DepartmentField({ label, error, value, inputRef, autoFocus, onCh
           onChange={(e) => onChange(Number(e.target.value) || null)}
         >
           <option value="">{t("chooseDepartment")}</option>
-          {departments?.map((d) => (
+          {departments?.filter((d) => !d.hidden || d.id === value).map((d) => (
             <option key={d.id} value={d.id}>
               {d.name[lang]}
             </option>

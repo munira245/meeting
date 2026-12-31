@@ -1,0 +1,19 @@
+.name {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.note {
+  color: var(--muted);
+}
+
+.blocked {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

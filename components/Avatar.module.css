@@ -5,8 +5,8 @@
   justify-content: center;
   overflow: hidden;
   border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
+  background: var(--fill);
+  color: var(--on-fill);
   font-weight: 700;
   line-height: 1;
 }

@@ -1,0 +1,9 @@
+.screen {
+  max-width: 1000px;
+  margin-inline: auto;
+  padding: clamp(16px, 3vw, 40px);
+}
+
+.tabs {
+  margin-top: 24px;
+}

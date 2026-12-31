@@ -3,7 +3,7 @@ import type { TextKey } from "./i18n";
 import { deletePhotoFile } from "./photo";
 import { rowsOf, supabase } from "./supabase";
 
-export type Profile = { id: string; email: string; name: string; department: number; phone: string; manager: boolean; photoAt: string | null };
+export type Profile = { id: string; email: string; name: string; department: number; phone: string; manager: boolean; photoAt: string | null; notificationsSeenAt: string };
 export type SignUpInput = { name: string; email: string; password: string; department: number; phone: string };
 
 export const PASSWORD_MIN = 8;
@@ -60,12 +60,21 @@ export async function signUp({ name, email, password, department, phone }: SignU
 }
 
 export async function loadProfile(id: string, email: string): Promise<Profile | null> {
-  const rows = await rowsOf<{ name: string; department_id: number; phone: string; is_manager: boolean; photo_at: string | null }>(
-    supabase.from("profiles").select("name, department_id, phone, is_manager, photo_at").eq("id", id),
+  const rows = await rowsOf<{ name: string; department_id: number; phone: string; is_manager: boolean; photo_at: string | null; notifications_seen_at: string }>(
+    supabase.from("profiles").select("name, department_id, phone, is_manager, photo_at, notifications_seen_at").eq("id", id),
   );
   if (!rows.length) return null;
-  const { name, department_id: department, phone, is_manager: manager, photo_at: photoAt } = rows[0];
-  return { id, email, name, department, phone, manager, photoAt };
+  const [row] = rows;
+  return {
+    id,
+    email,
+    name: row.name,
+    department: row.department_id,
+    phone: row.phone,
+    manager: row.is_manager,
+    photoAt: row.photo_at,
+    notificationsSeenAt: row.notifications_seen_at,
+  };
 }
 
 export async function saveProfile(id: string, name: string, phone: string) {
@@ -75,6 +84,10 @@ export async function saveProfile(id: string, name: string, phone: string) {
     .eq("id", id)
     .select("id");
   return !error && data.length === 1;
+}
+
+export async function saveNotificationsSeen(id: string, seenAt: string) {
+  await supabase.from("profiles").update({ notifications_seen_at: seenAt }).eq("id", id);
 }
 
 /** Signs out on this device only. */

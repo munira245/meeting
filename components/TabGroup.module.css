@@ -21,9 +21,9 @@
 }
 
 .tab[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
+  border-color: var(--fill);
+  background: var(--fill);
+  color: var(--on-fill);
 }
 
 @media (min-width: 768px) {

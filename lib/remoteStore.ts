@@ -2,7 +2,19 @@
 
 import { useState, useSyncExternalStore } from "react";
 
-export type SaveResult = "ok" | "taken" | "missing" | "failed";
+/** "late", "blocked" and "hidden" come from the rules for meetings in Supabase. */
+export type SaveResult = "ok" | "taken" | "missing" | "failed" | "late" | "blocked" | "hidden";
+const codes: Record<string, SaveResult> = {
+  // Something with this name, or at this time, already exists.
+  "23505": "taken",
+  MT001: "late",
+  MT002: "blocked",
+  MT003: "hidden",
+};
+
+/** Says why Supabase refused. */
+export const resultOf = (error: { code?: string }): SaveResult => codes[error.code ?? ""] ?? "failed";
+
 type State<Data> = { data: Data | null; failed: boolean };
 
 /** Shared data from Supabase, loaded again often so other people's changes show up. */

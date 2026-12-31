@@ -12,7 +12,8 @@ type Row = {
   transferred_from_id: number | null;
   question: string;
   status: QuestionStatus;
-  responses: { id: number; department_id: number; response: string }[];
+  sent_at: string | null;
+  responses: { id: number; department_id: number; response: string; sent_at: string | null }[];
   meetings: {
     venue: VenueId;
     meeting_date: string;
@@ -27,8 +28,8 @@ const store = remoteStore<Question[]>(async () => {
     supabase
       .from("questions")
       .select(
-        `id, from_department_id, to_department_id, transferred_from_id, question, status,
-         responses (id, department_id, response),
+        `id, from_department_id, to_department_id, transferred_from_id, question, status, sent_at,
+         responses (id, department_id, response, sent_at),
          meetings (venue, meeting_date, start_hour, cancelled_at, confirmed_at)`,
       )
       .order("id", { ascending: false })
@@ -44,7 +45,8 @@ const store = remoteStore<Question[]>(async () => {
       movedFrom: row.transferred_from_id,
       question: row.question,
       status: row.status,
-      responses: row.responses.map((r) => ({ id: r.id, department: r.department_id, text: r.response })),
+      sentAt: row.sent_at,
+      responses: row.responses.map((r) => ({ id: r.id, department: r.department_id, text: r.response, sentAt: r.sent_at })),
       meeting: meeting
         ? {
             slot: slotId(meeting.venue, meeting.meeting_date, meeting.start_hour),

@@ -2,11 +2,12 @@
 
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import {
-  days, formatHour, hours, NAME_MAX, parseSlot, REQUEST_MAX, slotId, slotStart, venues,
-  type Hour, type Meeting, type Meetings, type SlotId, type VenueId,
+  days, formatHour, hours, NAME_MAX, parseSlot, REQUEST_MAX, slotId, slotStart,
+  type Hour, type Meeting, type Meetings, type SlotId,
 } from "@/lib/schedule";
 import { addDays, formatDate, weekday, weekStart } from "@/lib/dates";
 import { useDepartments } from "@/lib/useDepartments";
+import { useVenues } from "@/lib/useVenues";
 import { Button } from "./Button";
 import { DayCard } from "./DayCard";
 import { DepartmentField } from "./DepartmentField";
@@ -46,6 +47,7 @@ export function RequestForm({
 }: Props) {
   const { lang, t } = useLanguage();
   const { nameOf } = useDepartments();
+  const { venues } = useVenues();
   const [checked, setChecked] = useState(false);
   const timeRef = useRef<HTMLSelectElement>(null);
   const meetWithRef = useRef<HTMLSelectElement>(null);
@@ -117,11 +119,11 @@ export function RequestForm({
             <select
               {...control}
               value={venue}
-              onChange={(e) => onChange({ ...draft, slot: slotId(e.target.value as VenueId, date, hour) })}
+              onChange={(e) => onChange({ ...draft, slot: slotId(e.target.value, date, hour) })}
             >
-              {venues.map((v) => (
+              {venues?.filter((v) => !v.hidden || v.id === venue).map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.label[lang]}
+                  {v.name[lang]}
                 </option>
               ))}
             </select>

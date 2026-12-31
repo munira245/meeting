@@ -1,7 +1,8 @@
 "use client";
 
-import { formatHour, parseSlot, venues } from "@/lib/schedule";
+import { formatHour, parseSlot } from "@/lib/schedule";
 import type { DueMeeting } from "@/lib/useReminders";
+import { useVenues } from "@/lib/useVenues";
 import { BellIcon } from "./BellIcon";
 import { Button } from "./Button";
 import { useLanguage } from "./LanguageProvider";
@@ -11,6 +12,7 @@ type Props = { due: DueMeeting[]; onDismiss: (id: string) => void };
 
 export function ReminderAlerts({ due, onDismiss }: Props) {
   const { lang, t } = useLanguage();
+  const { nameOf } = useVenues();
   return (
     <div role="alert" className={styles.list}>
       {due.map(({ slot, meeting }) => {
@@ -21,7 +23,7 @@ export function ReminderAlerts({ due, onDismiss }: Props) {
             <p className={styles.text}>
               <strong>{t("reminderTitle")}</strong>
               <span>
-                {formatHour(hour, lang)} · {venues.find((v) => v.id === venue)?.label[lang]}
+                {formatHour(hour, lang)} · {nameOf(venue, lang)}
               </span>
               <bdi>{meeting.request}</bdi>
             </p>

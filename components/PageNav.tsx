@@ -9,8 +9,10 @@ import { useLanguage } from "./LanguageProvider";
 import styles from "./PageNav.module.css";
 
 const pages: { href: string; label: TextKey; managerOnly?: boolean }[] = [
-  { href: "/", label: "questionsTitle" },
-  { href: "/schedule", label: "title" },
+  { href: "/", label: "homeTitle" },
+  { href: "/questions", label: "questions" },
+  { href: "/schedule", label: "navSchedule" },
+  { href: "/meetings", label: "myMeetingsTitle" },
   { href: "/manager", label: "managerTitle", managerOnly: true },
   { href: "/profile", label: "profileTitle" },
 ];

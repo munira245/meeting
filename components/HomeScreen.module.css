@@ -1,0 +1,20 @@
+.screen {
+  max-width: 1000px;
+  margin-inline: auto;
+  padding: clamp(16px, 3vw, 40px);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.question {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-weight: 500;
+}

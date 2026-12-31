@@ -2,12 +2,6 @@ import { addDays, formatDate, inKuwait, startOf, today, weekday, weekStart } fro
 import type { Lang } from "./i18n";
 import { toArabicDigits } from "./numbers";
 
-export const venues = [
-  { id: "diamond", label: { en: "Diamond", ar: "الماسية" } },
-  { id: "gold", label: { en: "Gold", ar: "الذهبية" } },
-  { id: "silver", label: { en: "Silver", ar: "الفضية" } },
-] as const;
-
 export const days = [
   { id: "sun", label: { en: "Sunday", ar: "الأحد" } },
   { id: "mon", label: { en: "Monday", ar: "الاثنين" } },
@@ -18,7 +12,8 @@ export const days = [
 
 export const hours = [8, 9, 10, 11, 12, 13, 14] as const;
 
-export type VenueId = (typeof venues)[number]["id"];
+/** Venues are kept in Supabase. An id has only letters and digits. */
+export type VenueId = string;
 export type Hour = (typeof hours)[number];
 export type SlotId = `${VenueId}-${string}-${Hour}`;
 /** Departments are saved by their id. */
@@ -48,7 +43,7 @@ export const REQUEST_MAX = 300;
 
 export function parseSlot(slot: SlotId): { venue: VenueId; date: string; hour: Hour } {
   const parts = slot.split("-");
-  return { venue: parts[0] as VenueId, date: parts.slice(1, 4).join("-"), hour: Number(parts[4]) as Hour };
+  return { venue: parts[0], date: parts.slice(1, 4).join("-"), hour: Number(parts[4]) as Hour };
 }
 
 export const slotStart = (slot: SlotId) => {
@@ -90,11 +85,4 @@ export const formatHour = (hour: number, lang: Lang) => formatClock(`${hour}:00`
 export function formatMoment(moment: string, lang: Lang) {
   const { date, time } = inKuwait(moment);
   return [formatDate(date, lang), formatClock(time, lang)].join(lang === "ar" ? "، " : ", ");
-}
-
-/** The venue, date and time in one line. */
-export function describeSlot(slot: SlotId, lang: Lang) {
-  const { venue, date, hour } = parseSlot(slot);
-  const place = venues.find((v) => v.id === venue)?.label[lang];
-  return [place, formatDate(date, lang), formatHour(hour, lang)].join(lang === "ar" ? "، " : ", ");
 }

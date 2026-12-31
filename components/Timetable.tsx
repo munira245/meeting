@@ -1,10 +1,11 @@
 "use client";
 
 import {
-  days, formatHour, hours, slotId, slotStart, venues,
+  days, formatHour, hours, slotId, slotStart,
   type Meetings, type SlotId, type VenueId,
 } from "@/lib/schedule";
 import { addDays, formatDate, weekStart } from "@/lib/dates";
+import type { Venue } from "@/lib/useVenues";
 import { useLanguage } from "./LanguageProvider";
 import { SlotButton } from "./SlotButton";
 import { TabGroup } from "./TabGroup";
@@ -12,6 +13,8 @@ import { WeekNav } from "./WeekNav";
 import styles from "./Timetable.module.css";
 
 type Props = {
+  /** The venues to choose from. */
+  venues: Venue[];
   meetings: Meetings;
   selected: SlotId;
   venue: VenueId;
@@ -26,7 +29,7 @@ type Props = {
 };
 
 export function Timetable({
-  meetings, selected, venue, activeDate, now, firstWeek, lastWeek, onVenueChange, onDateChange, hasReminder, onSelect,
+  venues, meetings, selected, venue, activeDate, now, firstWeek, lastWeek, onVenueChange, onDateChange, hasReminder, onSelect,
 }: Props) {
   const { lang, t } = useLanguage();
   // On small screens only the active day's column is shown.
@@ -39,11 +42,11 @@ export function Timetable({
     return { id, day: d.label[lang], label: { en: name("en"), ar: name("ar") } };
   });
 
-  const venueName = venues.find((v) => v.id === venue)?.label[lang];
+  const venueName = venues.find((v) => v.id === venue)?.name[lang];
 
   return (
     <section>
-      <TabGroup label={t("venue")} options={venues} active={venue} onChange={onVenueChange} showLabel />
+      <TabGroup label={t("venue")} options={venues.map((v) => ({ id: v.id, label: v.name }))} active={venue} onChange={onVenueChange} showLabel />
       <WeekNav
         week={week}
         first={firstWeek}

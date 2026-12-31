@@ -4,6 +4,7 @@
   padding: clamp(16px, 3vw, 40px);
 }
 
+.tabs,
 .notice {
   margin-top: 24px;
 }

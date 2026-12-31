@@ -5,8 +5,8 @@ import type { QuestionStatus } from "@/lib/questions";
 import { useLanguage } from "./LanguageProvider";
 import styles from "./StatusBadge.module.css";
 
-/** Questions have a status, and meetings are waiting or confirmed. */
-type Status = QuestionStatus | "waiting" | "confirmed";
+/** Questions have a status, and meetings have a state. */
+type Status = QuestionStatus | "waiting" | "confirmed" | "cancelled" | "refused";
 
 const labels: Record<Status, TextKey> = {
   open: "statusOpen",
@@ -14,6 +14,8 @@ const labels: Record<Status, TextKey> = {
   done: "done",
   waiting: "waiting",
   confirmed: "confirmed",
+  cancelled: "cancelled",
+  refused: "refused",
 };
 
 export function StatusBadge({ status }: { status: Status }) {

@@ -5,8 +5,8 @@ import { useState } from "react";
 import type { TextKey } from "@/lib/i18n";
 import type { Question, QuestionChange } from "@/lib/questions";
 import type { SaveResult } from "@/lib/remoteStore";
-import { describeSlot } from "@/lib/schedule";
 import { useDepartments } from "@/lib/useDepartments";
+import { useVenues } from "@/lib/useVenues";
 import { useAccount } from "./AccountGate";
 import { Button } from "./Button";
 import { useLanguage } from "./LanguageProvider";
@@ -26,6 +26,7 @@ type Props = {
 export function QuestionCard({ question, busy, onChange }: Props) {
   const { lang, t } = useLanguage();
   const { nameOf } = useDepartments();
+  const { describe } = useVenues();
   const [transferring, setTransferring] = useState(false);
   const [message, setMessage] = useState<TextKey | null>(null);
   const { from, to, movedFrom, status, responses, meeting } = question;
@@ -70,7 +71,7 @@ export function QuestionCard({ question, busy, onChange }: Props) {
 
       {meeting && (
         <p>
-          {t("meetingBooked")} <strong>{describeSlot(meeting.slot, lang)}</strong>{" "}
+          {t("meetingBooked")} <strong>{describe(meeting.slot, lang)}</strong>{" "}
           <StatusBadge status={meeting.confirmed ? "confirmed" : "waiting"} />
         </p>
       )}

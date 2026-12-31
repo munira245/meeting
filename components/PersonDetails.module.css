@@ -18,8 +18,8 @@
 }
 
 .in {
-  background: #dcefe3;
-  color: #14532d;
+  background: var(--good-soft);
+  color: var(--good);
 }
 
 .out {

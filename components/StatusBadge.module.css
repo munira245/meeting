@@ -13,16 +13,27 @@
 
 .meeting {
   background: var(--mark);
+  color: var(--on-mark);
 }
 
 .done,
 .confirmed {
-  background: #dcefe3;
-  color: #14532d;
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.cancelled {
+  background: var(--page);
+  color: var(--muted);
+}
+
+.refused {
+  background: var(--danger-soft);
+  color: var(--on-danger-soft);
 }
 
 .waiting {
-  border: 1px solid #8a6500;
-  background: #fff6d6;
-  color: #5c4300;
+  border: 1px solid var(--wait-line);
+  background: var(--wait-soft);
+  color: var(--wait);
 }
